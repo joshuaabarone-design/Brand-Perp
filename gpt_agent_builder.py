@@ -2,16 +2,20 @@ import streamlit as st
 import os
 import json
 import io
+import re
 from datetime import datetime
 from docx import Document
 from supabase import create_client
-from typing import Optional
+from typing import Optional, List, Dict
 try:
     from supabase import Client
 except ImportError:
     Client = None
 from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
+import requests
+from bs4 import BeautifulSoup
+from urllib.parse import urlparse
 
 st.set_page_config(
     page_title="GPT Agent Builder",
@@ -158,7 +162,8 @@ def extract_text_from_docx(file_bytes):
         content = {
             "paragraphs": full_text,
             "tables": tables_text,
-            "full_text": "\n".join(full_text)
+            "full_text": "\n".join(full_text),
+            "document": doc
         }
         
         return content
@@ -166,25 +171,216 @@ def extract_text_from_docx(file_bytes):
         st.error(f"Error extracting text from document: {str(e)}")
         return None
 
-def analyze_document_for_agent(document_text: str, document_name: str):
-    """Use GPT to analyze document and extract agent configuration."""
+def extract_urls_from_docx(doc, text_content: str) -> List[Dict]:
+    """Extract URLs from Word document including hyperlinks and plain text URLs."""
+    urls = []
+    seen_urls = set()
+    
+    try:
+        # Extract hyperlinks from document relationships
+        if hasattr(doc, 'part') and hasattr(doc.part, 'rels'):
+            for rel in doc.part.rels.values():
+                if rel.reltype == 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink':
+                    url = rel.target_ref
+                    if url and url not in seen_urls:
+                        seen_urls.add(url)
+                        urls.append({
+                            'url': url,
+                            'source': 'hyperlink',
+                            'context': ''
+                        })
+        
+        # Extract plain text URLs using regex
+        url_pattern = r'https?://[^\s<>"{}|\\^`\[\]]+'
+        matches = re.finditer(url_pattern, text_content)
+        
+        for match in matches:
+            url = match.group(0)
+            if url not in seen_urls:
+                seen_urls.add(url)
+                # Get context around the URL
+                start = max(0, match.start() - 50)
+                end = min(len(text_content), match.end() + 50)
+                context = text_content[start:end].strip()
+                
+                urls.append({
+                    'url': url,
+                    'source': 'plain_text',
+                    'context': context
+                })
+        
+        return urls
+    except Exception as e:
+        st.warning(f"Error extracting URLs: {str(e)}")
+        return []
+
+def is_valid_url(url: str) -> bool:
+    """Validate URL and check for security concerns."""
+    try:
+        parsed = urlparse(url)
+        
+        # Must have scheme and netloc
+        if not parsed.scheme or not parsed.netloc:
+            return False
+        
+        # Only allow http and https
+        if parsed.scheme not in ['http', 'https']:
+            return False
+        
+        # Block localhost and private IPs
+        blocked_hosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1']
+        if parsed.netloc.lower() in blocked_hosts:
+            return False
+        
+        # Block private IP ranges
+        if parsed.netloc.startswith('192.168.') or parsed.netloc.startswith('10.') or parsed.netloc.startswith('172.'):
+            return False
+        
+        return True
+    except:
+        return False
+
+def fetch_url_content(url: str, timeout: int = 15) -> Dict:
+    """Fetch and process content from a URL."""
+    result = {
+        'url': url,
+        'status': 'pending',
+        'title': '',
+        'content': '',
+        'error': None
+    }
+    
+    try:
+        # Validate URL
+        if not is_valid_url(url):
+            result['status'] = 'invalid'
+            result['error'] = 'Invalid or blocked URL'
+            return result
+        
+        # Fetch content with timeout and size limit
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (compatible; GPTAgentBuilder/1.0)'
+        }
+        
+        response = requests.get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=True,
+            stream=True
+        )
+        
+        # Check content type
+        content_type = response.headers.get('Content-Type', '').lower()
+        
+        if 'text/html' not in content_type:
+            result['status'] = 'unsupported'
+            result['error'] = f'Unsupported content type: {content_type}'
+            return result
+        
+        # Limit content size (5MB max)
+        max_size = 5 * 1024 * 1024
+        content_bytes = b''
+        for chunk in response.iter_content(chunk_size=8192):
+            content_bytes += chunk
+            if len(content_bytes) > max_size:
+                result['status'] = 'too_large'
+                result['error'] = 'Content exceeds size limit'
+                return result
+        
+        # Parse HTML
+        soup = BeautifulSoup(content_bytes, 'lxml')
+        
+        # Extract title
+        title_tag = soup.find('title')
+        result['title'] = title_tag.get_text().strip() if title_tag else url
+        
+        # Remove script and style elements
+        for script in soup(['script', 'style', 'nav', 'footer', 'header']):
+            script.decompose()
+        
+        # Get main content
+        main_content = soup.find('main') or soup.find('article') or soup.find('body')
+        if main_content:
+            # Extract text
+            text = main_content.get_text(separator=' ', strip=True)
+            # Clean up whitespace
+            text = re.sub(r'\s+', ' ', text).strip()
+            # Limit to first 5000 characters
+            result['content'] = text[:5000]
+        
+        result['status'] = 'success'
+        return result
+        
+    except requests.Timeout:
+        result['status'] = 'timeout'
+        result['error'] = 'Request timed out'
+    except requests.RequestException as e:
+        result['status'] = 'error'
+        result['error'] = str(e)
+    except Exception as e:
+        result['status'] = 'error'
+        result['error'] = f'Processing error: {str(e)}'
+    
+    return result
+
+def fetch_external_sources(urls: List[Dict]) -> List[Dict]:
+    """Fetch content from multiple URLs with progress tracking."""
+    results = []
+    
+    if not urls:
+        return results
+    
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    for i, url_info in enumerate(urls):
+        url = url_info['url']
+        status_text.text(f"Fetching {i+1}/{len(urls)}: {url[:50]}...")
+        
+        result = fetch_url_content(url)
+        result['context'] = url_info.get('context', '')
+        results.append(result)
+        
+        progress_bar.progress((i + 1) / len(urls))
+    
+    progress_bar.empty()
+    status_text.empty()
+    
+    return results
+
+def analyze_document_for_agent(document_text: str, document_name: str, external_sources: Optional[List[Dict]] = None):
+    """Use GPT to analyze document and extract agent configuration, including external sources."""
     try:
         with st.spinner("Analyzing document with GPT..."):
+            # Build external sources section
+            external_content = ""
+            if external_sources:
+                successful_sources = [s for s in external_sources if s['status'] == 'success']
+                if successful_sources:
+                    external_content = "\n\n## External Sources Referenced in Document:\n\n"
+                    for source in successful_sources:
+                        external_content += f"### Source: {source['title']}\n"
+                        external_content += f"URL: {source['url']}\n"
+                        external_content += f"Content Summary: {source['content'][:2000]}\n\n"
+            
             prompt = f"""You are analyzing a document to create an AI agent configuration. 
             
 Document Name: {document_name}
 
 Document Content:
 {document_text}
+{external_content}
 
-Please analyze this document and extract the following information to create an AI agent:
+Please analyze this document{' and its referenced external sources' if external_content else ''} and extract the following information to create an AI agent:
 
 1. **Agent Purpose**: What is the main purpose or role this agent should fulfill based on the document?
-2. **Key Knowledge**: What are the most important facts, data, or information the agent should know?
+2. **Key Knowledge**: What are the most important facts, data, or information the agent should know from both the document and any external sources?
 3. **Instructions**: What instructions or guidelines should the agent follow?
 4. **Tone and Style**: What tone or communication style should the agent use?
-5. **Source Citations**: List any specific sources, references, or citations mentioned in the document that the agent should be aware of.
+5. **Source Citations**: List all sources (both from the document and external references) that the agent should be aware of.
 6. **Capabilities**: What specific tasks or questions should this agent be able to handle?
+{('7. **External Knowledge Integration**: How should the agent integrate and reference the external source materials?' if external_content else '')}
 
 Provide your analysis in a structured format with clear sections."""
 
@@ -447,7 +643,33 @@ def main():
                                 with st.expander("View Document Content"):
                                     st.text_area("Full Text", content['full_text'], height=300)
                                 
-                                analysis = analyze_document_for_agent(content['full_text'], manual_filename)
+                                # Extract URLs from document
+                                st.info("🔍 Extracting referenced sources from document...")
+                                urls = extract_urls_from_docx(content['document'], content['full_text'])
+                                
+                                external_sources = []
+                                if urls:
+                                    st.success(f"Found {len(urls)} referenced source(s)")
+                                    
+                                    with st.expander(f"📎 View Found Sources ({len(urls)})"):
+                                        for url_info in urls:
+                                            st.markdown(f"- {url_info['url']}")
+                                    
+                                    # Fetch external content
+                                    if st.checkbox("Fetch and analyze external sources", value=True, key="fetch_sources_manual"):
+                                        external_sources = fetch_external_sources(urls)
+                                        
+                                        # Show fetch results
+                                        success_count = sum(1 for s in external_sources if s['status'] == 'success')
+                                        if success_count > 0:
+                                            st.success(f"Successfully fetched {success_count}/{len(external_sources)} sources")
+                                        if success_count < len(external_sources):
+                                            st.warning(f"Failed to fetch {len(external_sources) - success_count} sources")
+                                else:
+                                    st.info("No external sources found in document")
+                                
+                                # Analyze document with external sources
+                                analysis = analyze_document_for_agent(content['full_text'], manual_filename, external_sources)
                                 
                                 if analysis:
                                     st.session_state.agent_data = {
@@ -455,6 +677,7 @@ def main():
                                         'document_text': content['full_text'],
                                         'analysis': analysis,
                                         'system_prompt': None,
+                                        'external_sources': external_sources,
                                         'created_at': datetime.now().isoformat()
                                     }
                                     st.success("Analysis complete! Go to 'Analysis & Agent' tab")
@@ -481,7 +704,33 @@ def main():
                                 with st.expander("View Document Content"):
                                     st.text_area("Full Text", content['full_text'], height=300)
                                 
-                                analysis = analyze_document_for_agent(content['full_text'], selected_file)
+                                # Extract URLs from document
+                                st.info("🔍 Extracting referenced sources from document...")
+                                urls = extract_urls_from_docx(content['document'], content['full_text'])
+                                
+                                external_sources = []
+                                if urls:
+                                    st.success(f"Found {len(urls)} referenced source(s)")
+                                    
+                                    with st.expander(f"📎 View Found Sources ({len(urls)})"):
+                                        for url_info in urls:
+                                            st.markdown(f"- {url_info['url']}")
+                                    
+                                    # Fetch external content
+                                    if st.checkbox("Fetch and analyze external sources", value=True, key="fetch_sources_dropdown"):
+                                        external_sources = fetch_external_sources(urls)
+                                        
+                                        # Show fetch results
+                                        success_count = sum(1 for s in external_sources if s['status'] == 'success')
+                                        if success_count > 0:
+                                            st.success(f"Successfully fetched {success_count}/{len(external_sources)} sources")
+                                        if success_count < len(external_sources):
+                                            st.warning(f"Failed to fetch {len(external_sources) - success_count} sources")
+                                else:
+                                    st.info("No external sources found in document")
+                                
+                                # Analyze document with external sources
+                                analysis = analyze_document_for_agent(content['full_text'], selected_file, external_sources)
                                 
                                 if analysis:
                                     st.session_state.agent_data = {
@@ -489,6 +738,7 @@ def main():
                                         'document_text': content['full_text'],
                                         'analysis': analysis,
                                         'system_prompt': None,
+                                        'external_sources': external_sources,
                                         'created_at': datetime.now().isoformat()
                                     }
                                     st.success("Analysis complete! Go to 'Analysis & Agent' tab")
@@ -510,6 +760,30 @@ def main():
             
             st.markdown("### 📋 Document Analysis")
             st.markdown(agent_data['analysis'])
+            
+            # Show external sources if any were fetched
+            external_sources = agent_data.get('external_sources', [])
+            if external_sources:
+                st.markdown("### 🌐 External Sources Analyzed")
+                successful = [s for s in external_sources if s['status'] == 'success']
+                failed = [s for s in external_sources if s['status'] != 'success']
+                
+                if successful:
+                    st.success(f"Successfully analyzed {len(successful)} external source(s)")
+                    with st.expander(f"View Analyzed Sources ({len(successful)})"):
+                        for source in successful:
+                            st.markdown(f"**{source['title']}**")
+                            st.markdown(f"🔗 {source['url']}")
+                            st.caption(f"Content: {len(source['content'])} characters")
+                            st.markdown("---")
+                
+                if failed:
+                    st.warning(f"{len(failed)} source(s) could not be fetched")
+                    with st.expander(f"View Failed Sources ({len(failed)})"):
+                        for source in failed:
+                            st.markdown(f"🔗 {source['url']}")
+                            st.caption(f"Status: {source['status']} - {source.get('error', 'Unknown error')}")
+                            st.markdown("---")
             
             st.divider()
             
