@@ -518,7 +518,7 @@ def main():
                 st.text_area("System Prompt", agent_data['system_prompt'], height=400)
                 
                 if agent_data.get('input_schema'):
-                    st.markdown("### 📝 User Input Fields")
+                    st.markdown("### 📝 Designed Input Fields")
                     st.markdown("The agent has designed the following input fields for users:")
                     
                     input_schema = agent_data['input_schema']
@@ -559,19 +559,28 @@ def main():
                         st.rerun()
             else:
                 if st.button("Generate Agent System Prompt", type="primary"):
-                    system_prompt = create_agent_from_analysis(
-                        agent_data['analysis'],
-                        agent_data['document_text']
-                    )
+                    with st.spinner("Creating agent system prompt..."):
+                        system_prompt = create_agent_from_analysis(
+                            agent_data['analysis'],
+                            agent_data['document_text']
+                        )
                     
                     if system_prompt:
                         st.session_state.agent_data['system_prompt'] = system_prompt
+                        st.success("System prompt created!")
                         
-                        input_schema = design_user_inputs(
-                            system_prompt,
-                            agent_data['analysis']
-                        )
+                        with st.spinner("Designing user input fields..."):
+                            input_schema = design_user_inputs(
+                                system_prompt,
+                                agent_data['analysis']
+                            )
+                        
                         st.session_state.agent_data['input_schema'] = input_schema
+                        
+                        if input_schema:
+                            st.success(f"Created {len(input_schema)} input fields!")
+                        else:
+                            st.warning("No input fields were designed. The agent may not require user information.")
                         
                         st.rerun()
     
