@@ -215,7 +215,10 @@ def extract_urls_from_docx(doc, text_content: str) -> List[Dict]:
         return []
 
 def is_valid_url(url: str) -> bool:
-    """Validate URL and check for security concerns."""
+    """Validate URL and check for security concerns, including SSRF protection."""
+    import socket
+    import ipaddress
+    
     try:
         parsed = urlparse(url)
         
@@ -227,13 +230,29 @@ def is_valid_url(url: str) -> bool:
         if parsed.scheme not in ['http', 'https']:
             return False
         
-        # Block localhost and private IPs
+        # Extract hostname (remove port if present)
+        hostname = parsed.netloc.split(':')[0]
+        
+        # Block localhost variations
         blocked_hosts = ['localhost', '127.0.0.1', '0.0.0.0', '::1']
-        if parsed.netloc.lower() in blocked_hosts:
+        if hostname.lower() in blocked_hosts:
             return False
         
-        # Block private IP ranges
-        if parsed.netloc.startswith('192.168.') or parsed.netloc.startswith('10.') or parsed.netloc.startswith('172.'):
+        # Resolve hostname to IP and check for private/internal ranges
+        try:
+            ip = socket.gethostbyname(hostname)
+            ip_obj = ipaddress.ip_address(ip)
+            
+            # Block private networks, loopback, and link-local addresses
+            if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local:
+                return False
+            
+            # Specifically block AWS metadata service and similar
+            if ip.startswith('169.254.'):
+                return False
+                
+        except (socket.gaierror, ValueError):
+            # DNS resolution failed or invalid IP
             return False
         
         return True
@@ -241,7 +260,10 @@ def is_valid_url(url: str) -> bool:
         return False
 
 def fetch_url_content(url: str, timeout: int = 15) -> Dict:
-    """Fetch and process content from a URL."""
+    """Fetch and process content from a URL with SSRF protection."""
+    import socket
+    import ipaddress
+    
     result = {
         'url': url,
         'status': 'pending',
@@ -251,24 +273,175 @@ def fetch_url_content(url: str, timeout: int = 15) -> Dict:
     }
     
     try:
-        # Validate URL
-        if not is_valid_url(url):
+        # Validate URL structure first
+        parsed = urlparse(url)
+        if not parsed.scheme or not parsed.netloc or parsed.scheme not in ['http', 'https']:
             result['status'] = 'invalid'
-            result['error'] = 'Invalid or blocked URL'
+            result['error'] = 'Invalid URL scheme or format'
             return result
         
-        # Fetch content with timeout and size limit
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (compatible; GPTAgentBuilder/1.0)'
-        }
+        # Extract hostname and resolve to IPs (both IPv4 and IPv6) with DNS rebinding protection
+        hostname = parsed.netloc.split(':')[0]
         
+        try:
+            # Get all IP addresses (IPv4 and IPv6)
+            addr_info = socket.getaddrinfo(hostname, None)
+            
+            # Validate ALL resolved IPs (both IPv4 and IPv6)
+            for family, _, _, _, sockaddr in addr_info:
+                ip = sockaddr[0]
+                try:
+                    ip_obj = ipaddress.ip_address(ip)
+                    
+                    # Block private, loopback, and link-local addresses
+                    if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local:
+                        result['status'] = 'invalid'
+                        result['error'] = f'URL resolves to blocked IP range: {ip}'
+                        return result
+                    
+                    # Specifically block AWS metadata and similar services
+                    if ip.startswith('169.254.') or ip.startswith('fe80:') or ip.startswith('fc') or ip.startswith('fd'):
+                        result['status'] = 'invalid'
+                        result['error'] = f'URL resolves to private/link-local address: {ip}'
+                        return result
+                        
+                except ValueError:
+                    result['status'] = 'invalid'
+                    result['error'] = f'Invalid IP address: {ip}'
+                    return result
+                    
+            # Use first IPv4 address for HTTP pinning
+            ip = socket.gethostbyname(hostname)
+                
+        except (socket.gaierror, ValueError) as e:
+            result['status'] = 'invalid'
+            result['error'] = f'DNS resolution failed: {str(e)}'
+            return result
+        
+        # DNS rebinding protection strategy:
+        # - For HTTP: Use IP-based URL (full DNS rebinding protection)
+        # - For HTTPS: Use hostname (TLS verification is more important; HTTPS itself mitigates MITM)
+        
+        if parsed.scheme == 'http':
+            # HTTP: Use validated IP to prevent DNS rebinding
+            port = parsed.netloc.split(':')[1] if ':' in parsed.netloc else '80'
+            request_url = f"http://{ip}:{port}{parsed.path or '/'}"
+            if parsed.query:
+                request_url += f"?{parsed.query}"
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (compatible; GPTAgentBuilder/1.0)',
+                'Host': hostname
+            }
+        else:
+            # HTTPS: Use original hostname to preserve TLS verification
+            # Note: Theoretical DNS rebinding risk accepted in favor of TLS integrity
+            request_url = url
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (compatible; GPTAgentBuilder/1.0)'
+            }
+        
+        # Disable automatic redirects to validate each hop
         response = requests.get(
-            url,
+            request_url,
             headers=headers,
             timeout=timeout,
-            allow_redirects=True,
-            stream=True
+            allow_redirects=False,
+            stream=True,
+            verify=True  # Always verify TLS certificates
         )
+        
+        # Handle redirects manually with validation (max 5 hops)
+        redirect_count = 0
+        max_redirects = 5
+        
+        while response.status_code in [301, 302, 303, 307, 308] and redirect_count < max_redirects:
+            redirect_url = response.headers.get('Location')
+            if not redirect_url:
+                result['status'] = 'error'
+                result['error'] = 'Redirect without Location header'
+                return result
+            
+            # Make relative URLs absolute
+            if not redirect_url.startswith('http'):
+                from urllib.parse import urljoin
+                redirect_url = urljoin(url, redirect_url)
+            
+            # Validate the redirect target and resolve its IP
+            parsed_redirect = urlparse(redirect_url)
+            redirect_hostname = parsed_redirect.netloc.split(':')[0]
+            
+            try:
+                # Get all IP addresses (IPv4 and IPv6) for redirect target
+                redirect_addr_info = socket.getaddrinfo(redirect_hostname, None)
+                
+                # Validate ALL resolved IPs
+                for family, _, _, _, sockaddr in redirect_addr_info:
+                    redirect_ip_check = sockaddr[0]
+                    try:
+                        redirect_ip_obj = ipaddress.ip_address(redirect_ip_check)
+                        
+                        if redirect_ip_obj.is_private or redirect_ip_obj.is_loopback or redirect_ip_obj.is_link_local:
+                            result['status'] = 'invalid'
+                            result['error'] = f'Redirect to blocked IP range: {redirect_ip_check}'
+                            return result
+                        
+                        if redirect_ip_check.startswith('169.254.') or redirect_ip_check.startswith('fe80:') or redirect_ip_check.startswith('fc') or redirect_ip_check.startswith('fd'):
+                            result['status'] = 'invalid'
+                            result['error'] = f'Redirect to private/link-local address: {redirect_ip_check}'
+                            return result
+                            
+                    except ValueError:
+                        result['status'] = 'invalid'
+                        result['error'] = f'Invalid redirect IP: {redirect_ip_check}'
+                        return result
+                
+                # Use IPv4 for HTTP pinning
+                redirect_ip = socket.gethostbyname(redirect_hostname)
+                    
+            except (socket.gaierror, ValueError):
+                result['status'] = 'invalid'
+                result['error'] = 'Redirect DNS resolution failed'
+                return result
+            
+            # Build request for redirect (HTTP uses IP, HTTPS uses hostname)
+            if parsed_redirect.scheme == 'http':
+                # HTTP: Use validated IP
+                redirect_port = parsed_redirect.netloc.split(':')[1] if ':' in parsed_redirect.netloc else '80'
+                redirect_request_url = f"http://{redirect_ip}:{redirect_port}{parsed_redirect.path or '/'}"
+                if parsed_redirect.query:
+                    redirect_request_url += f"?{parsed_redirect.query}"
+                headers['Host'] = redirect_hostname
+            else:
+                # HTTPS: Use original hostname for TLS verification
+                redirect_request_url = redirect_url
+                headers = {
+                    'User-Agent': 'Mozilla/5.0 (compatible; GPTAgentBuilder/1.0)'
+                }
+            
+            # Follow the redirect
+            url = redirect_url
+            response.close()
+            response = requests.get(
+                redirect_request_url,
+                headers=headers,
+                timeout=timeout,
+                allow_redirects=False,
+                stream=True,
+                verify=True  # Always verify TLS
+            )
+            redirect_count += 1
+        
+        # Check if we exceeded redirect limit
+        if redirect_count >= max_redirects and response.status_code in [301, 302, 303, 307, 308]:
+            result['status'] = 'error'
+            result['error'] = 'Too many redirects'
+            return result
+        
+        # Check HTTP status code (must be 2xx)
+        if response.status_code < 200 or response.status_code >= 300:
+            result['status'] = 'http_error'
+            result['error'] = f'HTTP {response.status_code}'
+            return result
         
         # Check content type
         content_type = response.headers.get('Content-Type', '').lower()
@@ -656,7 +829,8 @@ def main():
                                             st.markdown(f"- {url_info['url']}")
                                     
                                     # Fetch external content
-                                    if st.checkbox("Fetch and analyze external sources", value=True, key="fetch_sources_manual"):
+                                    st.warning("⚠️ **Security Notice:** External source fetching connects to URLs referenced in the document. This feature includes protections against accessing private/internal networks, but advanced DNS rebinding attacks may still be possible. Only enable if you fully trust the document source and understand the security implications.")
+                                    if st.checkbox("Fetch and analyze external sources", value=False, key="fetch_sources_manual"):
                                         external_sources = fetch_external_sources(urls)
                                         
                                         # Show fetch results
@@ -717,7 +891,8 @@ def main():
                                             st.markdown(f"- {url_info['url']}")
                                     
                                     # Fetch external content
-                                    if st.checkbox("Fetch and analyze external sources", value=True, key="fetch_sources_dropdown"):
+                                    st.warning("⚠️ **Security Notice:** External source fetching connects to URLs referenced in the document. This feature includes protections against accessing private/internal networks, but advanced DNS rebinding attacks may still be possible. Only enable if you fully trust the document source and understand the security implications.")
+                                    if st.checkbox("Fetch and analyze external sources", value=False, key="fetch_sources_dropdown"):
                                         external_sources = fetch_external_sources(urls)
                                         
                                         # Show fetch results

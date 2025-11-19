@@ -6,7 +6,7 @@ This repository contains two Streamlit-based applications:
 
 1. **Creative Data Insights** (app.py): A data visualization and insights application that leverages OpenAI's API to provide AI-powered analytics. Designed for interactive data exploration with plotly visualizations and intelligent analysis capabilities.
 
-2. **GPT Agent Builder** (gpt_agent_builder.py): An AI agent creation tool that reads Word documents from Supabase storage, analyzes them using GPT-5, creates custom AI agents based on document content, and generates dynamic input forms for user data collection. Agent configurations are stored back in Supabase.
+2. **GPT Agent Builder** (gpt_agent_builder.py): An AI agent creation tool that reads Word documents from Supabase storage, analyzes them using GPT-5, creates custom AI agents based on document content, and generates dynamic input forms for user data collection. **NEW: Now automatically extracts and analyzes external sources (URLs) referenced in documents** to create more comprehensive agents. Agent configurations are stored back in Supabase.
 
 Both applications use GPT-5 (released August 7, 2025) for AI-powered features.
 
@@ -71,6 +71,9 @@ Preferred communication style: Simple, everyday language.
 - **tenacity**: Retry/resilience library for API calls
 - **supabase**: Supabase Python client for storage and database operations
 - **python-docx**: Word document (.docx) processing and text extraction
+- **requests**: HTTP library for fetching external sources
+- **beautifulsoup4**: HTML parsing for web content extraction
+- **lxml**: XML/HTML parser for BeautifulSoup
 
 ### Configuration Requirements
 - `AI_INTEGRATIONS_OPENAI_API_KEY`: OpenAI API authentication key
@@ -82,3 +85,47 @@ Preferred communication style: Simple, everyday language.
 - **Storage Bucket**: "BrandPerp Agent" - contains Word documents for agent creation
 - **Database Table**: "agents" - stores agent configurations including system prompts and input schemas
 - **Auto-connection**: App automatically uses environment credentials, no manual input required
+
+## GPT Agent Builder Features
+
+### External Source Analysis (November 2025)
+The agent builder can optionally discover and analyze external sources referenced in Word documents:
+
+**How it works:**
+1. **URL Extraction**: Scans documents for both hyperlinks and plain-text URLs using python-docx relationships API and regex patterns
+2. **Content Fetching**: Downloads content from each URL with multiple security measures
+3. **Content Processing**: Extracts main text from HTML pages using BeautifulSoup, removing navigation/scripts/styles
+4. **Integrated Analysis**: GPT-5 analyzes both the document AND external sources together to create comprehensive agents
+5. **User Control**: Checkbox to enable/disable external source fetching (**disabled by default** for security)
+
+**Security Implementation:**
+- **IPv4 and IPv6 Validation**: Resolves all DNS records and validates each IP address
+- **Private Network Blocking**: Blocks private (10.x, 192.168.x, 172.x), loopback (127.x), and link-local (169.254.x, fe80::) addresses
+- **HTTP DNS Rebinding Protection**: Uses IP pinning for HTTP requests to prevent DNS rebinding attacks
+- **HTTPS TLS Verification**: Always validates TLS certificates for HTTPS connections (hostname-based)
+- **Manual Redirect Handling**: Validates each redirect hop independently (max 5 redirects)
+- **Protocol Restrictions**: Only HTTP/HTTPS protocols allowed
+- **Resource Limits**: 15-second timeout, 5MB maximum content size per source
+- **Status Code Validation**: Only accepts 2xx HTTP responses
+
+**Security Limitations:**
+⚠️ **Important**: While comprehensive security measures are in place, advanced DNS rebinding attacks against HTTPS endpoints may still be theoretically possible due to Time-of-Check-Time-of-Use (TOCTOU) gaps in DNS resolution. The feature is disabled by default and displays security warnings. Only enable for documents from fully trusted sources.
+
+**Security Trade-offs:**
+- HTTP requests use IP pinning (full DNS rebinding protection)
+- HTTPS requests use hostnames to preserve TLS certificate validation (accepts theoretical DNS rebinding risk)
+- Rationale: TLS integrity is prioritized over complete DNS rebinding mitigation for HTTPS
+
+**UI Indicators:**
+- **Disabled by default** with explicit security warning
+- Progress bar during fetching
+- Success/failure counts for each source
+- Expandable views of analyzed vs failed sources
+- Source titles, URLs, and content lengths displayed
+- Integration status shown in Analysis & Agent tab
+
+**Benefits:**
+- Agents gain knowledge from referenced materials (research papers, websites, documentation)
+- More context-aware and comprehensive agent responses
+- Automatic citation tracking
+- No manual copy-pasting of external content needed
