@@ -71,8 +71,8 @@ def call_openai(messages, response_format=None):
 
 def init_supabase():
     """Initialize Supabase client."""
-    supabase_url = st.session_state.get('supabase_url', '')
-    supabase_key = st.session_state.get('supabase_key', '')
+    supabase_url = os.environ.get('SUPABASE_URL') or st.session_state.get('supabase_url', '')
+    supabase_key = os.environ.get('SUPABASE_KEY') or st.session_state.get('supabase_key', '')
     
     if not supabase_url or not supabase_key:
         return None
