@@ -224,6 +224,99 @@ Format the system prompt as a complete, ready-to-use instruction that can be giv
         st.error(f"Failed to create agent: {str(e)}")
         return None
 
+def design_user_inputs(system_prompt: str, analysis: str):
+    """Use GPT to design what inputs the agent needs from users."""
+    try:
+        with st.spinner("Designing user input fields..."):
+            prompt = f"""Based on this agent's system prompt and analysis, determine what information the agent needs from users to function effectively.
+
+Agent System Prompt:
+{system_prompt[:2000]}
+
+Agent Analysis:
+{analysis[:1000]}
+
+Design a schema for user inputs that this agent needs. For each input field, specify:
+1. field_name: A unique identifier (lowercase, underscores)
+2. label: User-friendly label for the input
+3. type: One of: text, textarea, number, select, date, checkbox
+4. required: true or false
+5. description: What this input is for
+6. options: (only for select type) List of options
+7. default: Default value if applicable
+
+Return ONLY a valid JSON array of input field objects. Example:
+[
+  {{"field_name": "company_name", "label": "Company Name", "type": "text", "required": true, "description": "The name of your company"}},
+  {{"field_name": "industry", "label": "Industry", "type": "select", "required": true, "description": "Your business industry", "options": ["Technology", "Healthcare", "Finance", "Other"]}}
+]
+
+Important: Return ONLY the JSON array, no additional text."""
+
+            messages = [{"role": "user", "content": prompt}]
+            response = call_openai(messages, response_format={"type": "json_object"})
+            
+            try:
+                if response.strip().startswith('['):
+                    input_schema = json.loads(response)
+                else:
+                    parsed = json.loads(response)
+                    input_schema = parsed.get('inputs', parsed.get('fields', parsed.get('input_schema', parsed.get('data', []))))
+                
+                if not isinstance(input_schema, list):
+                    st.warning("Input schema is not a list, returning empty schema")
+                    return []
+                
+                return input_schema
+            except json.JSONDecodeError as e:
+                st.error(f"Failed to parse input schema: {str(e)}")
+                return []
+    except Exception as e:
+        st.error(f"Failed to design inputs: {str(e)}")
+        return []
+
+def render_dynamic_form(input_schema):
+    """Render a dynamic form based on the input schema and return user inputs."""
+    user_inputs = {}
+    
+    if not input_schema:
+        return user_inputs
+    
+    st.subheader("📝 Required Information")
+    st.markdown("Please provide the following information for the agent:")
+    
+    for field in input_schema:
+        field_name = field.get('field_name', '')
+        label = field.get('label', field_name)
+        field_type = field.get('type', 'text')
+        required = field.get('required', False)
+        description = field.get('description', '')
+        default = field.get('default', None)
+        
+        label_text = f"{label} {'*' if required else ''}"
+        
+        if field_type == 'text':
+            user_inputs[field_name] = st.text_input(label_text, value=default or '', help=description)
+        elif field_type == 'textarea':
+            user_inputs[field_name] = st.text_area(label_text, value=default or '', help=description)
+        elif field_type == 'number':
+            user_inputs[field_name] = st.number_input(label_text, value=default or 0, help=description)
+        elif field_type == 'select':
+            options = field.get('options', [])
+            if options:
+                user_inputs[field_name] = st.selectbox(label_text, options=options, help=description)
+            else:
+                st.warning(f"Field '{label}' is a select type but has no options. Using text input instead.")
+                user_inputs[field_name] = st.text_input(label_text, value=default or '', help=description)
+        elif field_type == 'date':
+            user_inputs[field_name] = st.date_input(label_text, help=description)
+        elif field_type == 'checkbox':
+            user_inputs[field_name] = st.checkbox(label_text, value=default or False, help=description)
+        else:
+            user_inputs[field_name] = st.text_input(label_text, value=default or '', help=description)
+    
+    return user_inputs
+
 def save_agent_to_supabase(supabase, table_name: str, agent_data: dict):
     """Save agent configuration to Supabase database."""
     try:
@@ -391,6 +484,21 @@ def main():
                 st.markdown("### 🤖 Agent System Prompt")
                 st.text_area("System Prompt", agent_data['system_prompt'], height=400)
                 
+                if agent_data.get('input_schema'):
+                    st.markdown("### 📝 User Input Fields")
+                    st.markdown("The agent has designed the following input fields for users:")
+                    
+                    input_schema = agent_data['input_schema']
+                    for field in input_schema:
+                        field_name = field.get('label', field.get('field_name', ''))
+                        field_type = field.get('type', 'text')
+                        required = '(Required)' if field.get('required', False) else '(Optional)'
+                        description = field.get('description', '')
+                        
+                        st.markdown(f"- **{field_name}** {required} - {field_type}")
+                        if description:
+                            st.markdown(f"  - {description}")
+                
                 col1, col2 = st.columns(2)
                 
                 with col1:
@@ -400,6 +508,7 @@ def main():
                             'document_name': agent_data['document_name'],
                             'analysis': agent_data['analysis'],
                             'system_prompt': agent_data['system_prompt'],
+                            'input_schema': json.dumps(agent_data.get('input_schema', [])),
                             'created_at': agent_data['created_at'],
                             'document_content': agent_data['document_text'][:5000]
                         }
@@ -412,6 +521,8 @@ def main():
                 with col2:
                     if st.button("Create New Agent"):
                         st.session_state.agent_data = None
+                        st.session_state.user_context = {}
+                        st.session_state.test_history = []
                         st.rerun()
             else:
                 if st.button("Generate Agent System Prompt", type="primary"):
@@ -422,6 +533,13 @@ def main():
                     
                     if system_prompt:
                         st.session_state.agent_data['system_prompt'] = system_prompt
+                        
+                        input_schema = design_user_inputs(
+                            system_prompt,
+                            agent_data['analysis']
+                        )
+                        st.session_state.agent_data['input_schema'] = input_schema
+                        
                         st.rerun()
     
     with tab3:
@@ -433,6 +551,21 @@ def main():
             agent_data = st.session_state.agent_data
             
             st.markdown(f"**Testing agent based on:** {agent_data['document_name']}")
+            
+            input_schema = agent_data.get('input_schema', [])
+            
+            if input_schema:
+                st.markdown("---")
+                user_inputs = render_dynamic_form(input_schema)
+                
+                if 'user_context' not in st.session_state:
+                    st.session_state.user_context = {}
+                
+                if st.button("💾 Save My Information", type="secondary"):
+                    st.session_state.user_context = user_inputs
+                    st.success("Information saved! The agent will use this context in conversations.")
+                
+                st.markdown("---")
             
             st.markdown("### Ask the Agent")
             
@@ -448,7 +581,14 @@ def main():
                 with st.chat_message("user"):
                     st.markdown(prompt)
                 
-                response = test_agent(agent_data['system_prompt'], prompt)
+                user_context = st.session_state.get('user_context', {})
+                context_str = ""
+                if user_context:
+                    context_str = "\n\nUser Context:\n" + "\n".join([f"- {k}: {v}" for k, v in user_context.items()])
+                
+                enhanced_prompt = prompt + context_str
+                
+                response = test_agent(agent_data['system_prompt'], enhanced_prompt)
                 
                 if response:
                     st.session_state.test_history.append({"role": "assistant", "content": response})
