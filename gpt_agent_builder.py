@@ -379,7 +379,7 @@ def main():
         
         bucket_name = st.text_input(
             "Storage Bucket Name",
-            value="documents",
+            value="BrandPerp Agent",
             help="Name of the Supabase storage bucket containing Word documents"
         )
         

@@ -1,8 +1,14 @@
-# Creative Data Insights
+# Creative Data Insights & GPT Agent Builder
 
 ## Overview
 
-This is a Streamlit-based data visualization and insights application that leverages OpenAI's API to provide AI-powered analytics. The application appears to be designed for interactive data exploration with plotly visualizations and intelligent analysis capabilities. It uses GPT-5 (released August 7, 2025) for generating insights from data.
+This repository contains two Streamlit-based applications:
+
+1. **Creative Data Insights** (app.py): A data visualization and insights application that leverages OpenAI's API to provide AI-powered analytics. Designed for interactive data exploration with plotly visualizations and intelligent analysis capabilities.
+
+2. **GPT Agent Builder** (gpt_agent_builder.py): An AI agent creation tool that reads Word documents from Supabase storage, analyzes them using GPT-5, creates custom AI agents based on document content, and generates dynamic input forms for user data collection. Agent configurations are stored back in Supabase.
+
+Both applications use GPT-5 (released August 7, 2025) for AI-powered features.
 
 ## User Preferences
 
@@ -50,6 +56,11 @@ Preferred communication style: Simple, everyday language.
 - **OpenAI API**: Primary AI service for generating insights and analysis
   - Custom base URL support for flexible deployment
   - Structured response format support (json mode capability indicated)
+
+- **Supabase**: Backend-as-a-Service for GPT Agent Builder
+  - Storage: Hosts Word documents in "BrandPerp Agent" bucket
+  - Database: Stores agent configurations in "agents" table
+  - Auto-connects using environment variables
   
 ### Python Libraries
 - **streamlit**: Web application framework
@@ -58,7 +69,16 @@ Preferred communication style: Simple, everyday language.
 - **plotly**: Interactive visualization (express and graph_objects modules)
 - **openai**: Official OpenAI Python client
 - **tenacity**: Retry/resilience library for API calls
+- **supabase**: Supabase Python client for storage and database operations
+- **python-docx**: Word document (.docx) processing and text extraction
 
 ### Configuration Requirements
 - `AI_INTEGRATIONS_OPENAI_API_KEY`: OpenAI API authentication key
 - `AI_INTEGRATIONS_OPENAI_BASE_URL`: Custom OpenAI API endpoint (optional override)
+- `SUPABASE_URL`: Supabase project URL for GPT Agent Builder
+- `SUPABASE_KEY`: Supabase API key (anon/public key) for authentication
+
+### Supabase Configuration (GPT Agent Builder)
+- **Storage Bucket**: "BrandPerp Agent" - contains Word documents for agent creation
+- **Database Table**: "agents" - stores agent configurations including system prompts and input schemas
+- **Auto-connection**: App automatically uses environment credentials, no manual input required
