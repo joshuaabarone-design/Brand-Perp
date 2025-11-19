@@ -425,7 +425,40 @@ def main():
             
             if not word_files:
                 st.warning(f"No Word documents found in bucket '{bucket_name}'")
-                st.info("Upload .docx or .doc files to your Supabase storage bucket")
+                st.info("This may be due to Supabase storage permissions. You can still access files by typing the exact filename below.")
+                
+                st.markdown("**Manual Filename Entry:**")
+                manual_filename = st.text_input(
+                    "Enter the exact filename (e.g., WP Branding.docx)",
+                    placeholder="WP Branding.docx",
+                    help="Type the exact name of your Word document including the .docx extension"
+                )
+                
+                if manual_filename and st.button("Analyze Document", type="primary", key="manual_analyze"):
+                    with st.spinner("Downloading and analyzing document..."):
+                        file_data = download_word_document(supabase, bucket_name, manual_filename)
+                        
+                        if file_data:
+                            content = extract_text_from_docx(file_data)
+                            
+                            if content:
+                                st.success("Document extracted successfully!")
+                                
+                                with st.expander("View Document Content"):
+                                    st.text_area("Full Text", content['full_text'], height=300)
+                                
+                                analysis = analyze_document_for_agent(content['full_text'], manual_filename)
+                                
+                                if analysis:
+                                    st.session_state.agent_data = {
+                                        'document_name': manual_filename,
+                                        'document_text': content['full_text'],
+                                        'analysis': analysis,
+                                        'system_prompt': None,
+                                        'created_at': datetime.now().isoformat()
+                                    }
+                                    st.success("Analysis complete! Go to 'Analysis & Agent' tab")
+                                    st.rerun()
             else:
                 st.success(f"Found {len(word_files)} Word document(s)")
                 
