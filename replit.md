@@ -32,7 +32,7 @@ Preferred communication style: Simple, everyday language.
     - **Chat Consultation**: Employs GPT-4o, maintaining conversation context for branding advice.
     - **Image Generation**: Uses `gpt-image-1` for generating visual assets (logos, mood boards) with various size options and session-based storage.
     - **Brand Fluency Review**: Leverages GPT-4o with vision capabilities to analyze uploaded images against user-defined brand guidelines, providing a fluency score and detailed feedback.
-    - **AI Brand Guideline Builder**: GPT-4o generates comprehensive brand guidelines based on user input, structured into editable categories, using JSON response formatting for structured output.
+    - **AI Brand Guideline Builder**: GPT-4o generates comprehensive brand guidelines based on user input, structured into editable categories, using JSON response formatting for structured output. Users can provide custom directions to guide the AI (e.g., color preferences, tone requirements, what to emphasize or avoid).
 - **GPT Agent Builder**:
     - **Document Analysis**: Reads and analyzes Word documents (`.docx`) using `python-docx`.
     - **External Source Analysis**: Extracts and processes URLs from documents, fetching and analyzing content from external web pages using `requests`, `BeautifulSoup4`, and `lxml`. This feature includes robust security measures against various network attacks (e.g., DNS rebinding, private network access) but is disabled by default.
