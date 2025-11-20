@@ -153,6 +153,17 @@ Be specific and constructive in your feedback."""
 def generate_brand_guidelines(client: OpenAI, brand_info: Dict[str, str]) -> Dict[str, str]:
     """Generate comprehensive brand guidelines using GPT-4o based on user input"""
     try:
+        custom_directions = brand_info.get('custom_directions', '')
+        custom_directions_section = ""
+        
+        if custom_directions:
+            custom_directions_section = f"""
+
+**IMPORTANT - Custom User Directions:**
+{custom_directions}
+
+Please carefully follow these custom directions when creating the brand guidelines. These are specific requirements from the user that should guide your recommendations."""
+
         prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
 
 **Brand Information:**
@@ -160,7 +171,7 @@ def generate_brand_guidelines(client: OpenAI, brand_info: Dict[str, str]) -> Dic
 - Industry: {brand_info.get('industry', 'N/A')}
 - Target Audience: {brand_info.get('target_audience', 'N/A')}
 - Brand Personality: {brand_info.get('brand_personality', 'N/A')}
-- Additional Context: {brand_info.get('additional_context', 'N/A')}
+- Additional Context: {brand_info.get('additional_context', 'N/A')}{custom_directions_section}
 
 Please create detailed, specific brand guidelines for each of these six categories:
 
@@ -431,6 +442,16 @@ def main():
                     key="builder_additional_context"
                 )
             
+            st.markdown("**Custom AI Directions (Optional)**")
+            custom_directions = st.text_area(
+                "Provide specific instructions for the AI",
+                placeholder="e.g., Focus on warm, earthy colors. Use casual, friendly tone. Emphasize eco-friendly messaging. Avoid corporate jargon.",
+                help="Give the AI specific directions about what to emphasize, avoid, or focus on in the guidelines",
+                height=100,
+                key="builder_custom_directions",
+                label_visibility="collapsed"
+            )
+            
             if st.button("✨ Generate Brand Guidelines with AI", type="primary", use_container_width=True):
                 if not brand_name or not industry:
                     st.warning("Please provide at least a brand name and industry to generate guidelines.")
@@ -441,7 +462,8 @@ def main():
                             'industry': industry,
                             'target_audience': target_audience,
                             'brand_personality': brand_personality,
-                            'additional_context': additional_context
+                            'additional_context': additional_context,
+                            'custom_directions': custom_directions
                         }
                         
                         generated_guidelines = generate_brand_guidelines(client, brand_info)
