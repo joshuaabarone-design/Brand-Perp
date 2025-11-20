@@ -559,31 +559,82 @@ def main():
         
         for message in st.session_state.chat_history:
             with st.chat_message(message["role"]):
+                # Show image if this message has one
+                if message.get("image"):
+                    st.image(message["image"], use_container_width=True)
                 st.markdown(message["content"])
         
         if prompt := st.chat_input("Ask me anything about your brand, marketing, or business..."):
             user_context = st.session_state.get('user_context', {})
             
-            messages = []
+            # Check if user is requesting image generation
+            image_request_keywords = [
+                'create', 'generate', 'make', 'design', 'show me', 'visualize',
+                'logo', 'image', 'graphic', 'visual', 'picture', 'illustration',
+                'color palette', 'mood board', 'social media post', 'brand aesthetic'
+            ]
             
-            if user_context:
-                context_str = "User Information:\n" + "\n".join([f"- {k}: {v}" for k, v in user_context.items() if v])
-                messages.append({"role": "system", "content": context_str})
+            prompt_lower = prompt.lower()
+            is_image_request = any(keyword in prompt_lower for keyword in image_request_keywords)
             
-            for msg in st.session_state.chat_history:
-                messages.append({"role": msg["role"], "content": msg["content"]})
+            # Also check if it's asking for creation/generation
+            is_creation_request = any(word in prompt_lower for word in ['create', 'generate', 'make', 'design', 'show'])
             
-            messages.append({"role": "user", "content": prompt})
-            
-            response = chat_with_agent(
-                client,
-                agent.get('system_prompt', ''),
-                messages
-            )
-            
-            st.session_state.chat_history.append({"role": "user", "content": prompt})
-            st.session_state.chat_history.append({"role": "assistant", "content": response})
-            st.rerun()
+            if is_image_request and is_creation_request:
+                # This looks like an image generation request - create the image
+                st.session_state.chat_history.append({"role": "user", "content": prompt})
+                
+                with st.chat_message("user"):
+                    st.markdown(prompt)
+                
+                with st.chat_message("assistant"):
+                    with st.spinner("Creating your visual..."):
+                        # Generate image based on user's request
+                        image_data = generate_brand_image(client, prompt, "1024x1024")
+                        
+                        if image_data:
+                            st.markdown("✨ Here's your generated image:")
+                            st.image(image_data, use_container_width=True)
+                            
+                            # Save to generated images
+                            if 'generated_images' not in st.session_state:
+                                st.session_state.generated_images = []
+                            st.session_state.generated_images.insert(0, {
+                                'data': image_data,
+                                'prompt': prompt,
+                                'size': "1024x1024"
+                            })
+                            
+                            response = f"I've created an image based on your request: '{prompt}'. You can also find it in the 🎨 Generate Images tab!"
+                        else:
+                            response = "I tried to create an image for you, but encountered an issue. Please try the 🎨 Generate Images tab for more control over image creation."
+                        
+                        st.markdown(response)
+                        st.session_state.chat_history.append({"role": "assistant", "content": response, "image": image_data if image_data else None})
+                
+                st.rerun()
+            else:
+                # Normal chat response
+                messages = []
+                
+                if user_context:
+                    context_str = "User Information:\n" + "\n".join([f"- {k}: {v}" for k, v in user_context.items() if v])
+                    messages.append({"role": "system", "content": context_str})
+                
+                for msg in st.session_state.chat_history:
+                    messages.append({"role": msg["role"], "content": msg["content"]})
+                
+                messages.append({"role": "user", "content": prompt})
+                
+                response = chat_with_agent(
+                    client,
+                    agent.get('system_prompt', ''),
+                    messages
+                )
+                
+                st.session_state.chat_history.append({"role": "user", "content": prompt})
+                st.session_state.chat_history.append({"role": "assistant", "content": response})
+                st.rerun()
     
     with tab2:
         st.markdown("### Generate Branding Images")
