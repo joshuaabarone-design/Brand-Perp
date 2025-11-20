@@ -246,21 +246,33 @@ def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str
         print(f"Error saving brand guidelines: {error_details}")
         return False
 
-def load_brand_guidelines(supabase: Client) -> List[Dict[str, Any]]:
-    """Load all saved brand guidelines from Supabase"""
+def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+    """Load saved brand guidelines from Supabase with pagination
+    
+    Args:
+        supabase: Supabase client
+        limit: Maximum number of records to retrieve (default 50)
+        offset: Number of records to skip (default 0)
+    """
     try:
-        result = supabase.table('brand_guidelines').select('*').order('created_at', desc=True).execute()
+        # Use explicit column selection instead of SELECT *
+        result = supabase.table('brand_guidelines')\
+            .select('id, name, guidelines, brand_info, created_at, updated_at')\
+            .order('created_at', desc=True)\
+            .range(offset, offset + limit - 1)\
+            .execute()
         
         guidelines_list = []
-        for item in result.data:
-            guidelines_list.append({
-                'id': item.get('id'),
-                'name': item.get('name'),
-                'guidelines': item.get('guidelines', {}),
-                'brand_info': item.get('brand_info', {}),
-                'created_at': item.get('created_at'),
-                'updated_at': item.get('updated_at')
-            })
+        if result.data:
+            for item in result.data:
+                guidelines_list.append({
+                    'id': item.get('id'),
+                    'name': item.get('name'),
+                    'guidelines': item.get('guidelines', {}),
+                    'brand_info': item.get('brand_info', {}),
+                    'created_at': item.get('created_at'),
+                    'updated_at': item.get('updated_at')
+                })
         return guidelines_list
     except Exception as e:
         error_str = str(e)
