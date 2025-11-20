@@ -225,9 +225,19 @@ Format your response as JSON with these exact keys: "Brand Colors", "Typography"
         return {}
 
 def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
-    """Save brand guidelines to Supabase"""
+    """Save brand guidelines to Supabase with user authentication"""
     try:
+        # Get the current authenticated user
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            st.error("⚠️ You must be logged in to save guidelines. Please authenticate with Supabase.")
+            return False
+        
+        user_id = user_response.user.id
+        
+        # Prepare data with user_id for multi-tenant isolation
         data = {
+            'user_id': user_id,
             'name': name,
             'guidelines': guidelines,
             'brand_info': brand_info
@@ -238,7 +248,9 @@ def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str
     except Exception as e:
         error_str = str(e)
         if 'PGRST205' in error_str or 'not find the table' in error_str:
-            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup.sql` file for instructions.")
+            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup_final.sql` file for instructions.")
+        elif 'new row violates row-level security policy' in error_str:
+            st.error("⚠️ Authentication error. Please ensure you're logged in to Supabase.")
         else:
             st.error(f"Failed to save guidelines: {str(e)}")
         import traceback
@@ -283,9 +295,48 @@ def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) ->
         print(f"Error loading brand guidelines: {error_details}")
         return []
 
-def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
-    """Delete a saved brand guideline"""
+def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50) -> List[Dict[str, Any]]:
+    """Search brand guidelines by name or content
+    
+    Args:
+        supabase: Supabase client
+        search_term: Text to search for in name or guideline content
+        limit: Maximum number of results (default 50)
+    """
     try:
+        # Search using ILIKE for case-insensitive partial matching
+        # This leverages the pg_trgm index on name
+        # Note: RLS automatically filters to user's own guidelines
+        result = supabase.table('brand_guidelines')\
+            .select('id, name, guidelines, brand_info, created_at, updated_at')\
+            .or_(f'name.ilike.%{search_term}%,guidelines.cs.{{"text":"{search_term}"}}')\
+            .order('created_at', desc=True)\
+            .limit(limit)\
+            .execute()
+        
+        guidelines_list = []
+        if result.data:
+            for item in result.data:
+                guidelines_list.append({
+                    'id': item.get('id'),
+                    'name': item.get('name'),
+                    'guidelines': item.get('guidelines', {}),
+                    'brand_info': item.get('brand_info', {}),
+                    'created_at': item.get('created_at'),
+                    'updated_at': item.get('updated_at')
+                })
+        return guidelines_list
+    except Exception as e:
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error searching brand guidelines: {error_details}")
+        st.error(f"Search failed: {str(e)}")
+        return []
+
+def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
+    """Delete a saved brand guideline (user can only delete their own)"""
+    try:
+        # RLS policy ensures user can only delete their own guidelines
         supabase.table('brand_guidelines').delete().eq('id', guideline_id).execute()
         return True
     except Exception as e:
