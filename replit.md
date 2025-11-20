@@ -103,10 +103,10 @@ The Market Branding Agent is a standalone interactive application that combines 
   - Digital marketing and social media
 
 ### Image Generation (November 2025)
-**NEW Feature**: AI-powered visual asset creation for branding projects
+AI-powered visual asset creation for branding projects
 
 **How it works:**
-1. **Tabbed Interface**: Separate tabs for Chat and Image Generation
+1. **Tabbed Interface**: Separate tabs for Chat, Image Generation, and Image Review
 2. **Prompt Input**: Text area for describing desired images
 3. **Example Prompts**: Quick-start buttons for common branding needs:
    - Logo Concept: Professional logo designs
@@ -135,6 +135,47 @@ The Market Branding Agent is a standalone interactive application that combines 
 - Generated images persist across tab switches
 - Clear error messages for failed generations
 - Loading indicators during image creation (15-90 seconds typical)
+
+### Brand Fluency Review (November 2025)
+**NEW Feature**: AI-powered brand consistency analysis using GPT-4o vision
+
+**How it works:**
+1. **Brand Guidelines**: Define brand standards across six categories:
+   - Brand Colors: Color palette specifications
+   - Typography: Font families and usage rules
+   - Tone & Voice: Communication style guidelines
+   - Visual Style: Design aesthetic and principles
+   - Logo Usage: Logo placement and usage rules
+   - Other Guidelines: Additional brand requirements
+2. **Image Upload**: Upload existing brand materials (logos, social posts, ads, graphics)
+3. **AI Analysis**: GPT-4o vision analyzes uploaded images against brand guidelines
+4. **Detailed Feedback**: Receive comprehensive brand fluency report including:
+   - Overall Brand Fluency Score (0-100)
+   - Strengths: What aligns well with brand standards
+   - Areas for Improvement: Elements that need adjustment
+   - Specific Recommendations: Actionable suggestions
+   - Visual Analysis: Detailed description of visual elements
+
+**Technical Implementation:**
+- **Model**: GPT-4o with vision capabilities for image analysis
+- **Input**: Base64-encoded images (png, jpg, jpeg, webp formats supported)
+- **Guidelines Storage**: Session state persistence for brand standards
+- **Review History**: All analyses persist during session for comparison
+- **Error Handling**: Graceful handling of API failures and invalid uploads
+
+**Use Cases:**
+- Validate new marketing materials against brand standards
+- Ensure brand consistency across different assets
+- Train team members on brand guidelines
+- Quality control for external agencies or freelancers
+- Document brand adherence for stakeholders
+
+**User Experience:**
+- Optional brand guidelines (can analyze without guidelines for general quality feedback)
+- Save/reuse brand standards across multiple reviews
+- Side-by-side display of image and analysis
+- Expandable review history for reference
+- Clear loading indicators during analysis (5-15 seconds typical)
 
 ## GPT Agent Builder Features
 
