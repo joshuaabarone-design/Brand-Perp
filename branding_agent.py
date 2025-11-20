@@ -150,6 +150,55 @@ Be specific and constructive in your feedback."""
         print(f"Error in analyze_image_with_guidelines: {error_details}")
         return f"Image analysis failed: {str(e)}"
 
+def generate_brand_guidelines(client: OpenAI, brand_info: Dict[str, str]) -> Dict[str, str]:
+    """Generate comprehensive brand guidelines using GPT-4o based on user input"""
+    try:
+        prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
+
+**Brand Information:**
+- Brand Name: {brand_info.get('brand_name', 'N/A')}
+- Industry: {brand_info.get('industry', 'N/A')}
+- Target Audience: {brand_info.get('target_audience', 'N/A')}
+- Brand Personality: {brand_info.get('brand_personality', 'N/A')}
+- Additional Context: {brand_info.get('additional_context', 'N/A')}
+
+Please create detailed, specific brand guidelines for each of these six categories:
+
+1. **Brand Colors**: Specify a primary color palette with hex codes, secondary colors, and usage guidelines. Consider the industry and brand personality.
+
+2. **Typography**: Recommend specific font families for headings and body text. Include usage guidelines and hierarchy.
+
+3. **Tone & Voice**: Define the communication style, key adjectives that describe the tone, do's and don'ts for messaging.
+
+4. **Visual Style**: Describe the overall aesthetic, design principles, imagery style, use of whitespace, and visual elements.
+
+5. **Logo Usage**: Provide guidelines for logo placement, minimum sizes, clear space requirements, variations, and what to avoid.
+
+6. **Other Guidelines**: Include any additional brand standards like photography style, iconography, patterns, or special considerations.
+
+Format your response as JSON with these exact keys: "Brand Colors", "Typography", "Tone & Voice", "Visual Style", "Logo Usage", "Other Guidelines". Each value should be a detailed paragraph (3-5 sentences minimum) that provides specific, actionable guidance."""
+
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            max_completion_tokens=2000
+        )
+        
+        content = response.choices[0].message.content
+        if not content:
+            return {}
+        
+        import json
+        guidelines = json.loads(content)
+        return guidelines
+    except Exception as e:
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error in generate_brand_guidelines: {error_details}")
+        st.error(f"Failed to generate guidelines: {str(e)}")
+        return {}
+
 def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
     return {
@@ -337,7 +386,78 @@ def main():
         st.markdown("### Review Images Against Brand Guidelines")
         st.markdown("Upload images to check their brand fluency and consistency with your brand standards.")
         
-        with st.expander("📋 Brand Guidelines", expanded=True):
+        with st.expander("🤖 AI Brand Guideline Builder", expanded=False):
+            st.markdown("Let AI help you create comprehensive brand guidelines based on your brand information.")
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                brand_name = st.text_input(
+                    "Brand Name",
+                    placeholder="e.g., TechFlow Solutions",
+                    help="The name of your brand or company",
+                    key="builder_brand_name"
+                )
+                
+                industry = st.text_input(
+                    "Industry",
+                    placeholder="e.g., Technology, Healthcare, Fashion, Food & Beverage",
+                    help="What industry or sector does your brand operate in?",
+                    key="builder_industry"
+                )
+                
+                target_audience = st.text_area(
+                    "Target Audience",
+                    placeholder="e.g., Tech-savvy millennials aged 25-40, working professionals seeking productivity tools",
+                    help="Who are your ideal customers?",
+                    height=100,
+                    key="builder_target_audience"
+                )
+            
+            with col2:
+                brand_personality = st.text_area(
+                    "Brand Personality",
+                    placeholder="e.g., Innovative, trustworthy, approachable, modern, professional",
+                    help="What are the key personality traits of your brand?",
+                    height=100,
+                    key="builder_brand_personality"
+                )
+                
+                additional_context = st.text_area(
+                    "Additional Context (Optional)",
+                    placeholder="e.g., We value sustainability, our competitors are X and Y, we want to stand out by...",
+                    help="Any other information that would help create better guidelines",
+                    height=100,
+                    key="builder_additional_context"
+                )
+            
+            if st.button("✨ Generate Brand Guidelines with AI", type="primary", use_container_width=True):
+                if not brand_name or not industry:
+                    st.warning("Please provide at least a brand name and industry to generate guidelines.")
+                else:
+                    with st.spinner("Creating comprehensive brand guidelines... This may take a moment."):
+                        brand_info = {
+                            'brand_name': brand_name,
+                            'industry': industry,
+                            'target_audience': target_audience,
+                            'brand_personality': brand_personality,
+                            'additional_context': additional_context
+                        }
+                        
+                        generated_guidelines = generate_brand_guidelines(client, brand_info)
+                        
+                        if generated_guidelines:
+                            st.session_state.brand_guidelines = generated_guidelines
+                            st.session_state.guidelines_generated = True
+                            st.success("✅ Brand guidelines generated! Review and edit them below, then save.")
+                            st.rerun()
+            
+            if st.session_state.get('guidelines_generated', False):
+                st.info("💡 AI-generated guidelines are loaded below. Review and edit them as needed, then click 'Save Brand Guidelines'.")
+        
+        guidelines_expanded = st.session_state.get('guidelines_generated', False) or bool(st.session_state.brand_guidelines.get('Brand Colors', ''))
+        
+        with st.expander("📋 Brand Guidelines", expanded=guidelines_expanded):
             st.markdown("Define your brand standards to get more accurate feedback:")
             
             col1, col2 = st.columns(2)
@@ -347,24 +467,21 @@ def main():
                     "Brand Colors",
                     value=st.session_state.brand_guidelines.get('Brand Colors', ''),
                     placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35 (Orange), Accent: #2ECC71",
-                    height=80,
-                    key="brand_colors_input"
+                    height=120
                 )
                 
                 typography = st.text_area(
                     "Typography",
                     value=st.session_state.brand_guidelines.get('Typography', ''),
                     placeholder="e.g., Headings: Montserrat Bold, Body: Open Sans Regular",
-                    height=80,
-                    key="typography_input"
+                    height=120
                 )
                 
                 tone_voice = st.text_area(
                     "Tone & Voice",
                     value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
                     placeholder="e.g., Professional yet approachable, clear and concise, avoid jargon",
-                    height=80,
-                    key="tone_voice_input"
+                    height=120
                 )
             
             with col2:
@@ -372,24 +489,21 @@ def main():
                     "Visual Style",
                     value=st.session_state.brand_guidelines.get('Visual Style', ''),
                     placeholder="e.g., Minimalist design, clean lines, plenty of white space, modern aesthetic",
-                    height=80,
-                    key="visual_style_input"
+                    height=120
                 )
                 
                 logo_usage = st.text_area(
                     "Logo Usage",
                     value=st.session_state.brand_guidelines.get('Logo Usage', ''),
                     placeholder="e.g., Minimum size 40px, clear space on all sides, don't distort or rotate",
-                    height=80,
-                    key="logo_usage_input"
+                    height=120
                 )
                 
                 other_guidelines = st.text_area(
                     "Other Guidelines",
                     value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
                     placeholder="e.g., Always use rounded corners, avoid gradients, maintain 60-30-10 color rule",
-                    height=80,
-                    key="other_guidelines_input"
+                    height=120
                 )
             
             if st.button("💾 Save Brand Guidelines", type="primary"):
