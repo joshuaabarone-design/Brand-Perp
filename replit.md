@@ -33,6 +33,7 @@ Preferred communication style: Simple, everyday language.
     - **Image Generation**: Uses `gpt-image-1` for generating visual assets (logos, mood boards) with various size options and session-based storage.
     - **Brand Fluency Review**: Leverages GPT-4o with vision capabilities to analyze uploaded images against user-defined brand guidelines, providing a fluency score and detailed feedback.
     - **AI Brand Guideline Builder**: GPT-4o generates comprehensive brand guidelines based on user input, structured into editable categories, using JSON response formatting for structured output. Users can provide custom directions to guide the AI (e.g., color preferences, tone requirements, what to emphasize or avoid).
+    - **Brand Guidelines Storage**: Persistent storage of brand guidelines in Supabase database with save/load/delete functionality. Stores guidelines as JSONB for flexible data structure. Requires one-time database table creation using `supabase_setup.sql`.
 - **GPT Agent Builder**:
     - **Document Analysis**: Reads and analyzes Word documents (`.docx`) using `python-docx`.
     - **External Source Analysis**: Extracts and processes URLs from documents, fetching and analyzing content from external web pages using `requests`, `BeautifulSoup4`, and `lxml`. This feature includes robust security measures against various network attacks (e.g., DNS rebinding, private network access) but is disabled by default.
@@ -46,9 +47,11 @@ Preferred communication style: Simple, everyday language.
 
 ### Third-Party Services
 - **OpenAI API**: The core AI service provider for natural language processing, image generation, and vision capabilities. Supports custom base URLs and structured JSON responses.
-- **Supabase**: Used by the GPT Agent Builder for backend services, including:
-    - **Storage**: Hosts Word documents in the "BrandPerp Agent" bucket.
-    - **Database**: Stores AI agent configurations in the "agents" table.
+- **Supabase**: Used for backend services, including:
+    - **Market Branding Agent**: Stores brand guidelines in the "brand_guidelines" table with JSONB columns for flexible data structure.
+    - **GPT Agent Builder**: 
+        - **Storage**: Hosts Word documents in the "BrandPerp Agent" bucket.
+        - **Database**: Stores AI agent configurations in the "agents" table.
 
 ### Python Libraries
 - **streamlit**: For building interactive web applications.
