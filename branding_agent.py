@@ -1,7 +1,10 @@
 import streamlit as st
 import os
 import base64
+import json
+from datetime import datetime
 from openai import OpenAI
+from supabase import create_client, Client
 from typing import Dict, List, Optional, Any
 
 st.set_page_config(
@@ -20,6 +23,17 @@ def init_openai():
         return None
     
     return OpenAI(api_key=api_key, base_url=base_url)
+
+@st.cache_resource
+def init_supabase():
+    """Initialize Supabase client"""
+    url = os.environ.get("SUPABASE_URL")
+    key = os.environ.get("SUPABASE_KEY")
+    
+    if not url or not key:
+        return None
+    
+    return create_client(url, key)
 
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
@@ -210,6 +224,65 @@ Format your response as JSON with these exact keys: "Brand Colors", "Typography"
         st.error(f"Failed to generate guidelines: {str(e)}")
         return {}
 
+def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
+    """Save brand guidelines to Supabase"""
+    try:
+        data = {
+            'name': name,
+            'guidelines': guidelines,
+            'brand_info': brand_info
+        }
+        
+        result = supabase.table('brand_guidelines').insert(data).execute()
+        return True
+    except Exception as e:
+        error_str = str(e)
+        if 'PGRST205' in error_str or 'not find the table' in error_str:
+            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup.sql` file for instructions.")
+        else:
+            st.error(f"Failed to save guidelines: {str(e)}")
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error saving brand guidelines: {error_details}")
+        return False
+
+def load_brand_guidelines(supabase: Client) -> List[Dict[str, Any]]:
+    """Load all saved brand guidelines from Supabase"""
+    try:
+        result = supabase.table('brand_guidelines').select('*').order('created_at', desc=True).execute()
+        
+        guidelines_list = []
+        for item in result.data:
+            guidelines_list.append({
+                'id': item.get('id'),
+                'name': item.get('name'),
+                'guidelines': item.get('guidelines', {}),
+                'brand_info': item.get('brand_info', {}),
+                'created_at': item.get('created_at'),
+                'updated_at': item.get('updated_at')
+            })
+        return guidelines_list
+    except Exception as e:
+        error_str = str(e)
+        if 'PGRST205' in error_str or 'not find the table' in error_str:
+            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup.sql` file for instructions.")
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error loading brand guidelines: {error_details}")
+        return []
+
+def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
+    """Delete a saved brand guideline"""
+    try:
+        supabase.table('brand_guidelines').delete().eq('id', guideline_id).execute()
+        return True
+    except Exception as e:
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error deleting brand guidelines: {error_details}")
+        st.error(f"Failed to delete guidelines: {str(e)}")
+        return False
+
 def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
     return {
@@ -235,6 +308,7 @@ def main():
     st.markdown("Your AI-powered branding and marketing assistant")
     
     client = init_openai()
+    supabase = init_supabase()
     
     if not client:
         st.stop()
@@ -538,6 +612,67 @@ def main():
                     'Other Guidelines': other_guidelines
                 }
                 st.success("✅ Brand guidelines saved!")
+        
+        if supabase:
+            with st.expander("💾 Saved Brand Guidelines", expanded=False):
+                st.markdown("Save your brand guidelines for future use or load previously saved guidelines.")
+                
+                tab_save, tab_load = st.tabs(["Save Current Guidelines", "Load Saved Guidelines"])
+                
+                with tab_save:
+                    if any(st.session_state.brand_guidelines.values()):
+                        guideline_name = st.text_input(
+                            "Name for these guidelines",
+                            placeholder="e.g., TechFlow Brand Guidelines 2025",
+                            help="Give your guidelines a memorable name",
+                            key="save_guideline_name"
+                        )
+                        
+                        if st.button("💾 Save to Database", type="primary", key="save_to_db_button"):
+                            if not guideline_name:
+                                st.warning("Please enter a name for your guidelines.")
+                            else:
+                                if save_brand_guidelines(supabase, guideline_name, st.session_state.brand_guidelines):
+                                    st.success(f"✅ '{guideline_name}' saved successfully!")
+                                    st.session_state.guidelines_saved = True
+                    else:
+                        st.info("Create or load brand guidelines first, then you can save them here.")
+                
+                with tab_load:
+                    saved_guidelines = load_brand_guidelines(supabase)
+                    
+                    if saved_guidelines:
+                        st.markdown(f"**{len(saved_guidelines)} saved guideline(s) found:**")
+                        
+                        for idx, saved in enumerate(saved_guidelines):
+                            with st.container():
+                                col1, col2, col3 = st.columns([3, 1, 1])
+                                
+                                with col1:
+                                    st.markdown(f"**{saved['name']}**")
+                                    created_date = saved.get('created_at', '')
+                                    if created_date:
+                                        try:
+                                            date_obj = datetime.fromisoformat(created_date.replace('Z', '+00:00'))
+                                            st.caption(f"Created: {date_obj.strftime('%Y-%m-%d %H:%M')}")
+                                        except:
+                                            st.caption(f"Created: {created_date}")
+                                
+                                with col2:
+                                    if st.button("📥 Load", key=f"load_{saved['id']}"):
+                                        st.session_state.brand_guidelines = saved['guidelines']
+                                        st.success(f"✅ Loaded '{saved['name']}'")
+                                        st.rerun()
+                                
+                                with col3:
+                                    if st.button("🗑️ Delete", key=f"delete_{saved['id']}"):
+                                        if delete_brand_guidelines(supabase, saved['id']):
+                                            st.success(f"✅ Deleted '{saved['name']}'")
+                                            st.rerun()
+                                
+                                st.markdown("---")
+                    else:
+                        st.info("No saved guidelines found. Create and save some guidelines to see them here!")
         
         st.markdown("---")
         st.markdown("### Upload Image for Review")
