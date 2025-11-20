@@ -35,6 +35,60 @@ def init_supabase():
     
     return create_client(url, key)
 
+def signup_user(supabase: Client, email: str, password: str) -> tuple[bool, str]:
+    """Sign up a new user with email and password"""
+    try:
+        response = supabase.auth.sign_up({
+            "email": email,
+            "password": password
+        })
+        
+        if response.user:
+            return True, "Account created! Please check your email to verify your account."
+        else:
+            return False, "Failed to create account. Please try again."
+    except Exception as e:
+        error_msg = str(e)
+        if "already registered" in error_msg.lower():
+            return False, "This email is already registered. Please log in instead."
+        return False, f"Signup failed: {error_msg}"
+
+def login_user(supabase: Client, email: str, password: str) -> tuple[bool, str, Optional[Any]]:
+    """Log in a user with email and password"""
+    try:
+        response = supabase.auth.sign_in_with_password({
+            "email": email,
+            "password": password
+        })
+        
+        if response.user:
+            return True, "Login successful!", response.user
+        else:
+            return False, "Invalid email or password.", None
+    except Exception as e:
+        error_msg = str(e)
+        if "Invalid login credentials" in error_msg:
+            return False, "Invalid email or password.", None
+        return False, f"Login failed: {error_msg}", None
+
+def logout_user(supabase: Client) -> tuple[bool, str]:
+    """Log out the current user"""
+    try:
+        supabase.auth.sign_out()
+        return True, "Logged out successfully!"
+    except Exception as e:
+        return False, f"Logout failed: {str(e)}"
+
+def get_current_user(supabase: Client) -> Optional[Any]:
+    """Get the currently logged-in user"""
+    try:
+        response = supabase.auth.get_user()
+        if response and response.user:
+            return response.user
+        return None
+    except:
+        return None
+
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
     user_inputs = {}
@@ -267,7 +321,15 @@ def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) ->
         offset: Number of records to skip (default 0)
     """
     try:
+        # Check authentication first
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            # User not authenticated - return empty list
+            # RLS will handle this too, but explicit check is clearer
+            return []
+        
         # Use explicit column selection instead of SELECT *
+        # Note: RLS policies will automatically filter by user_id, but we rely on that
         result = supabase.table('brand_guidelines')\
             .select('id, name, guidelines, brand_info, created_at, updated_at')\
             .order('created_at', desc=True)\
@@ -304,6 +366,11 @@ def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50)
         limit: Maximum number of results (default 50)
     """
     try:
+        # Check authentication first
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            return []
+        
         # Search using ILIKE for case-insensitive partial matching
         # This leverages the pg_trgm index on name
         # Note: RLS automatically filters to user's own guidelines
@@ -336,6 +403,12 @@ def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50)
 def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
     """Delete a saved brand guideline (user can only delete their own)"""
     try:
+        # Check authentication first
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            st.error("⚠️ You must be logged in to delete guidelines.")
+            return False
+        
         # RLS policy ensures user can only delete their own guidelines
         supabase.table('brand_guidelines').delete().eq('id', guideline_id).execute()
         return True
@@ -376,6 +449,7 @@ def main():
     if not client:
         st.stop()
     
+    # Initialize session state
     if 'agent_loaded' not in st.session_state:
         agent = get_default_agent()
         st.session_state.agent = agent
@@ -384,11 +458,76 @@ def main():
         st.session_state.chat_history = []
         st.session_state.brand_guidelines = {}
         st.session_state.image_reviews = []
+        st.session_state.current_user = None
+        st.session_state.auth_mode = "login"  # "login" or "signup"
     
     agent = st.session_state.agent
     
+    # Authentication UI in Sidebar
     st.sidebar.markdown(f"### {agent.get('name', 'Branding Agent')}")
     st.sidebar.markdown(f"**Source:** {agent.get('document_name', 'N/A')}")
+    st.sidebar.markdown("---")
+    
+    # Check authentication status
+    if supabase:
+        current_user = get_current_user(supabase)
+        
+        if current_user:
+            # User is logged in
+            st.sidebar.success(f"✅ Logged in as: {current_user.email}")
+            if st.sidebar.button("🚪 Logout", use_container_width=True):
+                success, message = logout_user(supabase)
+                if success:
+                    st.session_state.current_user = None
+                    st.success(message)
+                    st.rerun()
+                else:
+                    st.error(message)
+        else:
+            # User is not logged in - show login/signup form
+            st.sidebar.markdown("### 🔐 Authentication")
+            
+            # Toggle between login and signup
+            auth_mode = st.sidebar.radio(
+                "Choose an option:",
+                ["Login", "Sign Up"],
+                key="auth_mode_radio"
+            )
+            
+            email = st.sidebar.text_input("Email", key="auth_email")
+            password = st.sidebar.text_input("Password", type="password", key="auth_password")
+            
+            if auth_mode == "Login":
+                if st.sidebar.button("🔓 Login", use_container_width=True, type="primary"):
+                    if email and password:
+                        success, message, user = login_user(supabase, email, password)
+                        if success:
+                            st.session_state.current_user = user
+                            st.success(message)
+                            st.rerun()
+                        else:
+                            st.error(message)
+                    else:
+                        st.warning("Please enter both email and password")
+            else:  # Sign Up
+                if st.sidebar.button("✨ Create Account", use_container_width=True, type="primary"):
+                    if email and password:
+                        if len(password) < 6:
+                            st.error("Password must be at least 6 characters long")
+                        else:
+                            success, message = signup_user(supabase, email, password)
+                            if success:
+                                st.success(message)
+                                st.info("Please switch to Login after verifying your email")
+                            else:
+                                st.error(message)
+                    else:
+                        st.warning("Please enter both email and password")
+            
+            st.sidebar.caption("💡 Create an account to save brand guidelines")
+    else:
+        st.sidebar.warning("⚠️ Supabase not configured. Authentication disabled.")
+    
     st.sidebar.markdown("---")
     st.sidebar.markdown("💡 **Tips:**")
     st.sidebar.markdown("- Ask about branding strategies")
@@ -665,7 +804,7 @@ def main():
                     height=120
                 )
             
-            if st.button("💾 Save Brand Guidelines", type="primary"):
+            if st.button("💾 Save Changes (Local)", type="primary", help="Saves your edits to this session. Use 'Save to Database' below to save permanently."):
                 st.session_state.brand_guidelines = {
                     'Brand Colors': brand_colors,
                     'Typography': typography,
@@ -674,7 +813,7 @@ def main():
                     'Logo Usage': logo_usage,
                     'Other Guidelines': other_guidelines
                 }
-                st.success("✅ Brand guidelines saved!")
+                st.success("✅ Changes saved to this session! To save permanently, use 'Save to Database' below.")
         
         if supabase:
             with st.expander("💾 Saved Brand Guidelines", expanded=False):
@@ -692,7 +831,11 @@ def main():
                         )
                         
                         if st.button("💾 Save to Database", type="primary", key="save_to_db_button"):
-                            if not guideline_name:
+                            # Check authentication first
+                            current_user = get_current_user(supabase)
+                            if not current_user:
+                                st.error("⚠️ You must be logged in to save guidelines. Please authenticate using the sidebar.")
+                            elif not guideline_name:
                                 st.warning("Please enter a name for your guidelines.")
                             else:
                                 if save_brand_guidelines(supabase, guideline_name, st.session_state.brand_guidelines):
