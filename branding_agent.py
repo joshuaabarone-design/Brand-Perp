@@ -1,26 +1,13 @@
 import streamlit as st
 import os
-from supabase import create_client
 from openai import OpenAI
 from typing import Dict, List, Optional, Any
-import json
 
 st.set_page_config(
     page_title="Market Branding Agent",
     page_icon="🎯",
     layout="wide"
 )
-
-@st.cache_resource
-def init_supabase():
-    url = os.environ.get("SUPABASE_URL")
-    key = os.environ.get("SUPABASE_KEY")
-    
-    if not url or not key:
-        st.error("Supabase credentials not configured")
-        return None
-    
-    return create_client(url, key)
 
 @st.cache_resource
 def init_openai():
@@ -32,24 +19,6 @@ def init_openai():
         return None
     
     return OpenAI(api_key=api_key, base_url=base_url)
-
-def load_agent_from_supabase(supabase, agent_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
-    """Load agent configuration from Supabase"""
-    try:
-        if agent_name:
-            response = supabase.table('agents').select('*').eq('name', agent_name).execute()
-        else:
-            response = supabase.table('agents').select('*').order('created_at', desc=True).limit(1).execute()
-        
-        if response.data:
-            agent = response.data[0]
-            if isinstance(agent.get('input_schema'), str):
-                agent['input_schema'] = json.loads(agent['input_schema'])
-            return agent
-        return None
-    except Exception as e:
-        st.error(f"Error loading agent: {str(e)}")
-        return None
 
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
@@ -93,14 +62,20 @@ def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str,
         all_messages.extend(messages)
         
         response = client.chat.completions.create(
-            model="gpt-5",
+            model="gpt-4o",
             messages=all_messages,
             max_completion_tokens=2000
         )
         
-        return response.choices[0].message.content or ""
+        content = response.choices[0].message.content
+        if not content:
+            return "I apologize, but I couldn't generate a response. Please try again."
+        return content
     except Exception as e:
-        return f"Error: {str(e)}"
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error in chat_with_agent: {error_details}")
+        return f"I encountered an error: {str(e)}. Please try again or contact support if this persists."
 
 def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
@@ -171,11 +146,6 @@ def main():
             st.markdown(message["content"])
     
     if prompt := st.chat_input("Ask me anything about your brand, marketing, or business..."):
-        st.session_state.chat_history.append({"role": "user", "content": prompt})
-        
-        with st.chat_message("user"):
-            st.markdown(prompt)
-        
         user_context = st.session_state.get('user_context', {})
         
         messages = []
@@ -187,16 +157,17 @@ def main():
         for msg in st.session_state.chat_history:
             messages.append({"role": msg["role"], "content": msg["content"]})
         
+        messages.append({"role": "user", "content": prompt})
+        
         response = chat_with_agent(
             client,
             agent.get('system_prompt', ''),
             messages
         )
         
+        st.session_state.chat_history.append({"role": "user", "content": prompt})
         st.session_state.chat_history.append({"role": "assistant", "content": response})
-        
-        with st.chat_message("assistant"):
-            st.markdown(response)
+        st.rerun()
 
 if __name__ == "__main__":
     main()
