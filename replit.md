@@ -2,13 +2,15 @@
 
 ## Overview
 
-This repository contains two Streamlit-based applications:
+This repository contains three Streamlit-based applications:
 
-1. **Creative Data Insights** (app.py): A data visualization and insights application that leverages OpenAI's API to provide AI-powered analytics. Designed for interactive data exploration with plotly visualizations and intelligent analysis capabilities.
+1. **Market Branding Agent** (branding_agent.py): An interactive AI-powered branding consultant that provides marketing advice and generates brand visuals. Features include chat-based consultation and AI image generation for logos, color palettes, social media posts, and brand aesthetics.
 
-2. **GPT Agent Builder** (gpt_agent_builder.py): An AI agent creation tool that reads Word documents from Supabase storage, analyzes them using GPT-5, creates custom AI agents based on document content, and generates dynamic input forms for user data collection. **NEW: Now automatically extracts and analyzes external sources (URLs) referenced in documents** to create more comprehensive agents. Agent configurations are stored back in Supabase.
+2. **Creative Data Insights** (app.py): A data visualization and insights application that leverages OpenAI's API to provide AI-powered analytics. Designed for interactive data exploration with plotly visualizations and intelligent analysis capabilities.
 
-Both applications use GPT-5 (released August 7, 2025) for AI-powered features.
+3. **GPT Agent Builder** (gpt_agent_builder.py): An AI agent creation tool that reads Word documents from Supabase storage, analyzes them using GPT-5, creates custom AI agents based on document content, and generates dynamic input forms for user data collection. **NEW: Now automatically extracts and analyzes external sources (URLs) referenced in documents** to create more comprehensive agents. Agent configurations are stored back in Supabase.
+
+Applications use GPT-4o and gpt-image-1 models for AI-powered features.
 
 ## User Preferences
 
@@ -85,6 +87,54 @@ Preferred communication style: Simple, everyday language.
 - **Storage Bucket**: "BrandPerp Agent" - contains Word documents for agent creation
 - **Database Table**: "agents" - stores agent configurations including system prompts and input schemas
 - **Auto-connection**: App automatically uses environment credentials, no manual input required
+
+## Market Branding Agent Features (November 2025)
+
+The Market Branding Agent is a standalone interactive application that combines AI-powered branding consultation with image generation capabilities.
+
+### Chat Consultation
+- **AI Model**: GPT-4o for intelligent branding and marketing advice
+- **Conversation Context**: Maintains full conversation history within the session
+- **Built-in Expert**: Professional branding consultant persona with expertise in:
+  - Brand positioning and messaging
+  - Target audience analysis
+  - Marketing strategy development
+  - Visual identity guidance
+  - Digital marketing and social media
+
+### Image Generation (November 2025)
+**NEW Feature**: AI-powered visual asset creation for branding projects
+
+**How it works:**
+1. **Tabbed Interface**: Separate tabs for Chat and Image Generation
+2. **Prompt Input**: Text area for describing desired images
+3. **Example Prompts**: Quick-start buttons for common branding needs:
+   - Logo Concept: Professional logo designs
+   - Brand Colors: Color palette mood boards
+   - Social Media Post: Engaging social media designs
+   - Brand Aesthetic: Cohesive brand mood boards
+4. **Size Options**: Multiple aspect ratios (1024x1024, 1792x1024, 1024x1792)
+5. **Image Display**: Generated images display with captions and persist during the session
+
+**Technical Implementation:**
+- **Model**: gpt-image-1 (OpenAI's image generation model)
+- **Format**: Base64-encoded PNG images
+- **Quality**: High quality setting for professional results
+- **Storage**: Session-based (images stored in Streamlit session state)
+- **Display**: Data URIs for immediate rendering in browser
+
+**Use Cases:**
+- Generate logo concepts for new brands
+- Create color palette visualizations
+- Design social media post templates
+- Develop brand aesthetic mood boards
+- Visualize marketing campaign ideas
+
+**User Experience:**
+- Example prompts help users get started quickly
+- Generated images persist across tab switches
+- Clear error messages for failed generations
+- Loading indicators during image creation (15-90 seconds typical)
 
 ## GPT Agent Builder Features
 
