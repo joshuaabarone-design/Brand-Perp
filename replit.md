@@ -22,6 +22,10 @@ Preferred communication style: Simple, everyday language.
 ### Design Patterns
 - **Retry Pattern**: Implements a decorator-based retry mechanism with exponential backoff for API calls, especially for OpenAI, to mitigate transient failures like rate limits.
 - **Environment-based Configuration**: API keys and sensitive credentials are managed via environment variables for security and deployment flexibility.
+- **Defense-in-Depth Security**: Three-layer authentication architecture ensures secure multi-tenant data access:
+  - **Layer 1 (UI)**: Button handlers verify authentication before allowing database operations
+  - **Layer 2 (Application)**: All database functions (`save_brand_guidelines`, `load_brand_guidelines`, `search_brand_guidelines`, `delete_brand_guidelines`) independently verify user authentication via `supabase.auth.get_user()`
+  - **Layer 3 (Database)**: Row-Level Security (RLS) policies enforce user isolation at the database level, ensuring users can only access their own data even if application checks fail
 
 ### AI Model Configuration
 - **Model Versions**: GPT-5 is explicitly hardcoded for consistent AI responses across applications. GPT-4o and gpt-image-1 are also used.
@@ -33,7 +37,9 @@ Preferred communication style: Simple, everyday language.
     - **Image Generation**: Uses `gpt-image-1` for generating visual assets (logos, mood boards) with various size options and session-based storage.
     - **Brand Fluency Review**: Leverages GPT-4o with vision capabilities to analyze uploaded images against user-defined brand guidelines, providing a fluency score and detailed feedback.
     - **AI Brand Guideline Builder**: GPT-4o generates comprehensive brand guidelines based on user input, structured into editable categories, using JSON response formatting for structured output. Users can provide custom directions to guide the AI (e.g., color preferences, tone requirements, what to emphasize or avoid).
-    - **Brand Guidelines Storage**: Multi-tenant persistent storage of brand guidelines in Supabase database with save/load/delete/search functionality. Each user can only access their own guidelines, enforced by Row-Level Security policies. Stores guidelines as JSONB for flexible data structure with full-text search capabilities. Requires one-time database table creation using `supabase_setup_final.sql` with proper user authentication.
+    - **Authentication System**: Email/password authentication via Supabase Auth with signup, login, and logout functionality displayed in sidebar. Session state management tracks logged-in users throughout their session.
+    - **UX Design**: Clear distinction between temporary local saves ("Save Changes (Local)" for session state) and permanent database saves ("Save to Database" requiring authentication). Users receive clear guidance messages directing them to authenticate when needed.
+    - **Brand Guidelines Storage**: Multi-tenant persistent storage of brand guidelines in Supabase database with save/load/delete/search functionality. Each user can only access their own guidelines, enforced by three-layer security (UI checks, application-level authentication verification in all database functions, and database RLS policies). Stores guidelines as JSONB for flexible data structure with full-text search capabilities. Requires one-time database table creation using `supabase_setup_final.sql` with proper user authentication configured in Supabase dashboard.
 - **GPT Agent Builder**:
     - **Document Analysis**: Reads and analyzes Word documents (`.docx`) using `python-docx`.
     - **External Source Analysis**: Extracts and processes URLs from documents, fetching and analyzing content from external web pages using `requests`, `BeautifulSoup4`, and `lxml`. This feature includes robust security measures against various network attacks (e.g., DNS rebinding, private network access) but is disabled by default.
@@ -49,11 +55,14 @@ Preferred communication style: Simple, everyday language.
 - **OpenAI API**: The core AI service provider for natural language processing, image generation, and vision capabilities. Supports custom base URLs and structured JSON responses.
 - **Supabase**: Used for backend services with Row-Level Security for multi-tenancy:
     - **Market Branding Agent**: 
-        - Stores brand guidelines in the "brand_guidelines" table with JSONB columns.
-        - Multi-tenant architecture: Each authenticated user accesses only their own guidelines.
-        - Full-text search: pg_trgm extension enables fuzzy name search and JSONB GIN indexes enable content search.
-        - Security: RLS policies enforce user isolation (auth.uid() = user_id).
-        - Auto-update triggers maintain updated_at timestamps.
+        - **Authentication**: Email/password authentication via Supabase Auth. Users must create an account and verify their email before accessing database features.
+        - **Storage**: Stores brand guidelines in the "brand_guidelines" table with JSONB columns.
+        - **Multi-tenant Architecture**: Each authenticated user accesses only their own guidelines via three-layer security:
+          - UI layer checks authentication before enabling database operations
+          - Application layer: All database functions verify `supabase.auth.get_user()` before executing
+          - Database layer: RLS policies enforce user isolation (`auth.uid() = user_id`)
+        - **Full-text Search**: pg_trgm extension enables fuzzy name search and JSONB GIN indexes enable content search.
+        - **Auto-update Triggers**: Maintain updated_at timestamps automatically.
     - **GPT Agent Builder**: 
         - **Storage**: Hosts Word documents in the "BrandPerp Agent" bucket.
         - **Database**: Stores AI agent configurations in the "agents" table.
