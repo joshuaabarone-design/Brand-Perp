@@ -1,3 +1,9 @@
+"""
+AI Tools Hub - Deployment Entry Point
+This file serves as the main launcher for the AI Tools Hub application.
+Compatible with deployment configuration.
+"""
+
 import streamlit as st
 
 st.set_page_config(
