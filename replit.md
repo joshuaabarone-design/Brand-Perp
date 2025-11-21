@@ -9,6 +9,7 @@ This project is an AI-powered branding and marketing consultation platform. The 
 - **Chat Flow**: Removed problematic st.rerun() calls that caused recursive page refreshes; messages now display immediately
 - **API Resilience**: Added retry logic with exponential backoff (3 attempts, 2-10s delay) to both chat and image generation
 - **System Prompt Handling**: Fixed chat_with_agent to only include system prompts when they're not empty, preventing malformed message arrays
+- **Agent Auto-Load State**: Fixed session state persistence bug preventing auto-loading after login
 
 **New Features**:
 - **Custom Agent Loading**: Users can now load agents created in the Agent Builder app
@@ -17,6 +18,10 @@ This project is an AI-powered branding and marketing consultation platform. The 
   - Select and load custom agents or reset to default with one click
   - Multi-tenant security enforced at both application and database levels (user_id filtering + RLS policies)
   - Loading an agent clears chat history and updates the agent configuration
+- **Auto-Load StrataMuse Agent**: App automatically loads "StrataMuse" agent on startup for authenticated users
+  - Seamless fallback to default "WP Branding Agent" if StrataMuse not found or user not logged in
+  - Agent state resets on login/logout to ensure correct agent is loaded
+  - Function `load_agent_by_name()` queries agents by name for auto-loading
 
 ## Application Structure
 - **branding_agent.py**: Main Market Branding Agent application (deployment entry point)
