@@ -4,11 +4,19 @@
 This project is an AI-powered branding and marketing consultation platform. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with multi-tenant authentication. The application utilizes GPT-4o for chat consultation and brand analysis, and gpt-image-1 for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Recent Changes (Nov 21, 2025)
-Fixed critical reliability bugs:
+**Bug Fixes**:
 - **Authentication State**: Resolved session state conflicts and ensured current_user persists correctly across login/logout
 - **Chat Flow**: Removed problematic st.rerun() calls that caused recursive page refreshes; messages now display immediately
 - **API Resilience**: Added retry logic with exponential backoff (3 attempts, 2-10s delay) to both chat and image generation
 - **System Prompt Handling**: Fixed chat_with_agent to only include system prompts when they're not empty, preventing malformed message arrays
+
+**New Features**:
+- **Custom Agent Loading**: Users can now load agents created in the Agent Builder app
+  - New "Agent Configuration" section in sidebar shows current agent details
+  - "Load Custom Agent" expander (visible when logged in) lists all user's agents from Supabase
+  - Select and load custom agents or reset to default with one click
+  - Multi-tenant security enforced at both application and database levels (user_id filtering + RLS policies)
+  - Loading an agent clears chat history and updates the agent configuration
 
 ## Application Structure
 - **branding_agent.py**: Main Market Branding Agent application (deployment entry point)
@@ -50,6 +58,12 @@ Preferred communication style: Simple, everyday language.
     - **Authentication System**: Email/password authentication via Supabase Auth with signup, login, and logout functionality displayed in sidebar. Session state management tracks logged-in users throughout their session.
     - **UX Design**: Clear distinction between temporary local saves ("Save Changes (Local)" for session state) and permanent database saves ("Save to Database" requiring authentication). Users receive clear guidance messages directing them to authenticate when needed.
     - **Brand Guidelines Storage**: Multi-tenant persistent storage of brand guidelines in Supabase database with save/load/delete/search functionality. Each user can only access their own guidelines, enforced by three-layer security (UI checks, application-level authentication verification in all database functions, and database RLS policies). Stores guidelines as JSONB for flexible data structure with full-text search capabilities. Requires one-time database table creation using `supabase_setup_final.sql` with proper user authentication configured in Supabase dashboard.
+    - **Custom Agent Integration**: Loads custom agents created in the Agent Builder app from Supabase "agents" table. Features include:
+      - Lists all agents belonging to the current user (filtered by user_id)
+      - Loads agent configuration including name, system prompt, and input schema
+      - Multi-tenant security via application-level user_id filtering plus database RLS policies
+      - Clear UI in sidebar showing current agent and allowing easy switching
+      - Automatic chat history reset when switching agents
 - **GPT Agent Builder**:
     - **Document Analysis**: Reads and analyzes Word documents (`.docx`) using `python-docx`.
     - **External Source Analysis**: Extracts and processes URLs from documents, fetching and analyzing content from external web pages using `requests`, `BeautifulSoup4`, and `lxml`. This feature includes robust security measures against various network attacks (e.g., DNS rebinding, private network access) but is disabled by default.
