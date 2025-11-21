@@ -47,7 +47,7 @@ with col2:
     """)
     
     if st.button("🎨 Launch Branding Agent", type="primary", use_container_width=True, key="branding"):
-        st.switch_page("pages/branding_agent.py")
+        st.switch_page("pages/brand_agent.py")
 
 with col3:
     st.markdown("## 🤖 Agent Builder")
