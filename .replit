@@ -27,13 +27,13 @@ args = "AI Tools Hub"
 name = "AI Tools Hub"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "streamlit run app.py --server.port 5000"
-waitForPort = 5000
-
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "streamlit run branding_agent.py --server.port 5000"
+waitForPort = 5000
 
 [[ports]]
 localPort = 5000

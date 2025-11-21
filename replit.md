@@ -1,13 +1,10 @@
-# AI Marketing Suite
+# Market Branding Agent
 
 ## Overview
-This project is an AI-powered marketing and business intelligence platform with two core applications. A **launcher interface** (branding_agent.py) lets users choose which tool to use. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes), brand consistency analysis, and persistent storage of brand guidelines via Supabase. **Creative Data Insights** provides interactive data visualization and AI-driven analytics for CSV/Excel data. The applications primarily utilize GPT-4o and gpt-image-1 models for their AI capabilities. The vision is to provide professional AI tools for businesses to enhance their branding and gain data-driven insights.
+This project is an AI-powered branding and marketing consultation platform. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with multi-tenant authentication. The application utilizes GPT-4o for chat consultation and brand analysis, and gpt-image-1 for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Application Structure
-- **branding_agent.py**: Main launcher/hub that provides navigation between the two tools (deployment entry point)
-- **app.py**: Alternative launcher for development
-- **pages/brand_agent.py**: Market Branding Agent with authentication and Supabase storage
-- **pages/data_insights.py**: Creative Data Insights application for data analysis and visualization
+- **branding_agent.py**: Main Market Branding Agent application (deployment entry point)
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
