@@ -1,13 +1,13 @@
-# AI Tools Hub
+# AI Marketing Suite
 
 ## Overview
-This project is a unified hub for three powerful AI-powered Streamlit applications. A **launcher interface** (app.py) lets users choose which tool to use. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes), and brand consistency analysis. **Creative Data Insights** provides interactive data visualization and AI-driven analytics. The **GPT Agent Builder** facilitates the creation of custom AI agents from Word documents and external web sources, dynamically generating input forms. The applications primarily utilize GPT-4o, gpt-image-1, and GPT-5 models for their AI capabilities. The overarching vision is to provide a comprehensive suite of AI tools for businesses to enhance their branding, data understanding, and operational efficiency through custom intelligent agents.
+This project is an AI-powered marketing and business intelligence platform with two core applications. A **launcher interface** (branding_agent.py) lets users choose which tool to use. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes), brand consistency analysis, and persistent storage of brand guidelines via Supabase. **Creative Data Insights** provides interactive data visualization and AI-driven analytics for CSV/Excel data. The applications primarily utilize GPT-4o and gpt-image-1 models for their AI capabilities. The vision is to provide professional AI tools for businesses to enhance their branding and gain data-driven insights.
 
 ## Application Structure
-- **app.py**: Main launcher/hub that provides navigation between the three tools
-- **data_insights.py**: Creative Data Insights application (formerly app.py)
-- **branding_agent.py**: Market Branding Agent with authentication and Supabase storage
-- **gpt_agent_builder.py**: GPT Agent Builder for creating custom AI agents
+- **branding_agent.py**: Main launcher/hub that provides navigation between the two tools (deployment entry point)
+- **app.py**: Alternative launcher for development
+- **pages/brand_agent.py**: Market Branding Agent with authentication and Supabase storage
+- **pages/data_insights.py**: Creative Data Insights application for data analysis and visualization
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
