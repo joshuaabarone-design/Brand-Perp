@@ -3,6 +3,13 @@
 ## Overview
 This project is an AI-powered branding and marketing consultation platform. The **Market Branding Agent** offers AI-powered branding consultation, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with multi-tenant authentication. The application utilizes GPT-4o for chat consultation and brand analysis, and gpt-image-1 for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
+## Recent Changes (Nov 21, 2025)
+Fixed critical reliability bugs:
+- **Authentication State**: Resolved session state conflicts and ensured current_user persists correctly across login/logout
+- **Chat Flow**: Removed problematic st.rerun() calls that caused recursive page refreshes; messages now display immediately
+- **API Resilience**: Added retry logic with exponential backoff (3 attempts, 2-10s delay) to both chat and image generation
+- **System Prompt Handling**: Fixed chat_with_agent to only include system prompts when they're not empty, preventing malformed message arrays
+
 ## Application Structure
 - **branding_agent.py**: Main Market Branding Agent application (deployment entry point)
 
