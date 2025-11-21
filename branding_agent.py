@@ -470,9 +470,6 @@ def main():
     if 'current_user' not in st.session_state:
         st.session_state.current_user = None
     
-    if 'auth_mode' not in st.session_state:
-        st.session_state.auth_mode = "login"  # "login" or "signup"
-    
     agent = st.session_state.agent
     
     # Authentication UI in Sidebar
@@ -485,18 +482,22 @@ def main():
         current_user = get_current_user(supabase)
         
         if current_user:
-            # User is logged in
+            # User is logged in - update session state
+            st.session_state.current_user = current_user
             st.sidebar.success(f"✅ Logged in as: {current_user.email}")
             if st.sidebar.button("🚪 Logout", use_container_width=True):
                 success, message = logout_user(supabase)
                 if success:
+                    # Clear all user-related session state
                     st.session_state.current_user = None
+                    st.session_state.brand_guidelines = {}
                     st.success(message)
                     st.rerun()
                 else:
                     st.error(message)
         else:
-            # User is not logged in - show login/signup form
+            # User is not logged in - clear session state and show login/signup form
+            st.session_state.current_user = None
             st.sidebar.markdown("### 🔐 Authentication")
             
             # Toggle between login and signup
