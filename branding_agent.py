@@ -496,6 +496,36 @@ def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, An
         print(f"Error loading agent: {str(e)}")
         return None
 
+def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, Any]]:
+    """Load a specific agent configuration by name from database"""
+    try:
+        # Check authentication
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            return None
+        
+        user_id = user_response.user.id
+        
+        # Query specific agent by name - filter by both name and user_id for tenant isolation
+        response = supabase.table('agents').select('*').eq('name', agent_name).eq('user_id', user_id).execute()
+        
+        if response.data and len(response.data) > 0:
+            agent_data = response.data[0]
+            return {
+                'id': agent_data.get('id'),
+                'name': agent_data.get('name', 'Custom Agent'),
+                'document_name': agent_data.get('document_name', 'N/A'),
+                'system_prompt': agent_data.get('system_prompt', ''),
+                'input_schema': agent_data.get('input_schema', [])
+            }
+        else:
+            # Log if agent not found or doesn't belong to user
+            print(f"Agent '{agent_name}' not found for user {user_id}")
+        return None
+    except Exception as e:
+        print(f"Error loading agent by name: {str(e)}")
+        return None
+
 def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
     return {
@@ -529,7 +559,15 @@ def main():
     
     # Initialize session state - always check each key individually
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
-        agent = get_default_agent()
+        # Try to load StrataMuse agent if user is logged in
+        agent = None
+        if supabase:
+            agent = load_agent_by_name(supabase, 'StrataMuse')
+        
+        # Fall back to default if StrataMuse not found or user not logged in
+        if not agent:
+            agent = get_default_agent()
+        
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
     
@@ -628,6 +666,11 @@ def main():
                     # Clear all user-related session state
                     st.session_state.current_user = None
                     st.session_state.brand_guidelines = {}
+                    # Reset agent state to reload default agent
+                    if 'agent_loaded' in st.session_state:
+                        del st.session_state.agent_loaded
+                    if 'agent' in st.session_state:
+                        del st.session_state.agent
                     st.success(message)
                     st.rerun()
                 else:
@@ -653,6 +696,11 @@ def main():
                         success, message, user = login_user(supabase, email, password)
                         if success:
                             st.session_state.current_user = user
+                            # Reset agent state to trigger auto-load of StrataMuse
+                            if 'agent_loaded' in st.session_state:
+                                del st.session_state.agent_loaded
+                            if 'agent' in st.session_state:
+                                del st.session_state.agent
                             st.success(message)
                             st.rerun()
                         else:
