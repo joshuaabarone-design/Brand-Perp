@@ -444,9 +444,62 @@ def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
         st.error(f"Failed to delete guidelines: {str(e)}")
         return False
 
+def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
+    """List all agents created by the current user"""
+    try:
+        # Check authentication
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            return []
+        
+        user_id = user_response.user.id
+        
+        # Query agents table - filter by user_id for tenant isolation
+        response = supabase.table('agents').select('id, name, document_name, created_at').eq('user_id', user_id).order('created_at', desc=True).execute()
+        
+        if response.data:
+            return response.data
+        return []
+    except Exception as e:
+        print(f"Error listing agents: {str(e)}")
+        return []
+
+def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, Any]]:
+    """Load a specific agent configuration from database"""
+    try:
+        # Check authentication
+        user_response = supabase.auth.get_user()
+        if not user_response or not user_response.user:
+            st.error("⚠️ You must be logged in to load agents.")
+            return None
+        
+        user_id = user_response.user.id
+        
+        # Query specific agent - filter by both id and user_id for tenant isolation
+        response = supabase.table('agents').select('*').eq('id', agent_id).eq('user_id', user_id).execute()
+        
+        if response.data and len(response.data) > 0:
+            agent_data = response.data[0]
+            return {
+                'id': agent_data.get('id'),
+                'name': agent_data.get('name', 'Custom Agent'),
+                'document_name': agent_data.get('document_name', 'N/A'),
+                'system_prompt': agent_data.get('system_prompt', ''),
+                'input_schema': agent_data.get('input_schema', [])
+            }
+        else:
+            # Log if agent not found or doesn't belong to user
+            print(f"Agent {agent_id} not found or doesn't belong to user {user_id}")
+        return None
+    except Exception as e:
+        st.error(f"Failed to load agent: {str(e)}")
+        print(f"Error loading agent: {str(e)}")
+        return None
+
 def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
     return {
+        'id': None,
         'name': 'WP Branding Agent',
         'document_name': 'Built-in Marketing Expert',
         'system_prompt': '''You are a professional marketing and branding consultant with expertise in helping businesses develop and strengthen their brand identity. Your role is to provide strategic guidance on:
@@ -497,10 +550,69 @@ def main():
     
     agent = st.session_state.agent
     
-    # Authentication UI in Sidebar
-    st.sidebar.markdown(f"### {agent.get('name', 'Branding Agent')}")
+    # Agent selection UI in Sidebar
+    st.sidebar.markdown("### 🤖 Agent Configuration")
+    
+    # Show current agent info
+    st.sidebar.markdown(f"**Current Agent:** {agent.get('name', 'Branding Agent')}")
     st.sidebar.markdown(f"**Source:** {agent.get('document_name', 'N/A')}")
+    
+    # Allow loading custom agents if logged in and Supabase is configured
+    if supabase:
+        current_user = get_current_user(supabase)
+        if current_user:
+            with st.sidebar.expander("🔄 Load Custom Agent", expanded=False):
+                st.caption("Load an agent created in Agent Builder")
+                
+                # Get list of user's agents
+                user_agents = list_user_agents(supabase)
+                
+                if user_agents:
+                    # Create selection options
+                    agent_options = ["[Default Built-in Agent]"] + [
+                        f"{a.get('name', 'Unnamed')} ({a.get('document_name', 'N/A')})"
+                        for a in user_agents
+                    ]
+                    
+                    selected_index = st.selectbox(
+                        "Select an agent:",
+                        range(len(agent_options)),
+                        format_func=lambda i: agent_options[i],
+                        key="agent_selector"
+                    )
+                    
+                    col1, col2 = st.columns(2)
+                    
+                    with col1:
+                        if st.button("Load Agent", type="primary", use_container_width=True):
+                            if selected_index == 0:
+                                # Load default agent
+                                st.session_state.agent = get_default_agent()
+                                st.session_state.chat_history = []
+                                st.success("Loaded default agent!")
+                                st.rerun()
+                            else:
+                                # Load custom agent from database
+                                agent_data = user_agents[selected_index - 1]
+                                loaded_agent = load_agent_from_db(supabase, agent_data['id'])
+                                if loaded_agent:
+                                    st.session_state.agent = loaded_agent
+                                    st.session_state.chat_history = []
+                                    st.success(f"Loaded {loaded_agent['name']}!")
+                                    st.rerun()
+                    
+                    with col2:
+                        if st.button("Reset", use_container_width=True):
+                            st.session_state.agent = get_default_agent()
+                            st.session_state.chat_history = []
+                            st.success("Reset to default!")
+                            st.rerun()
+                else:
+                    st.info("No custom agents found. Create agents in the Agent Builder app!")
+    
     st.sidebar.markdown("---")
+    
+    # Authentication UI in Sidebar
     
     # Check authentication status
     if supabase:
