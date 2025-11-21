@@ -449,16 +449,28 @@ def main():
     if not client:
         st.stop()
     
-    # Initialize session state
-    if 'agent_loaded' not in st.session_state:
+    # Initialize session state - always check each key individually
+    if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = get_default_agent()
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
+    
+    if 'user_context' not in st.session_state:
         st.session_state.user_context = {}
+    
+    if 'chat_history' not in st.session_state:
         st.session_state.chat_history = []
+    
+    if 'brand_guidelines' not in st.session_state:
         st.session_state.brand_guidelines = {}
+    
+    if 'image_reviews' not in st.session_state:
         st.session_state.image_reviews = []
+    
+    if 'current_user' not in st.session_state:
         st.session_state.current_user = None
+    
+    if 'auth_mode' not in st.session_state:
         st.session_state.auth_mode = "login"  # "login" or "signup"
     
     agent = st.session_state.agent

@@ -25,7 +25,7 @@ with col1:
     """)
     
     if st.button("📊 Launch Data Insights", type="primary", use_container_width=True, key="data"):
-        st.switch_page("data_insights.py")
+        st.switch_page("pages/data_insights.py")
 
 with col2:
     st.markdown("## 🎨 Branding Agent")
@@ -41,7 +41,7 @@ with col2:
     """)
     
     if st.button("🎨 Launch Branding Agent", type="primary", use_container_width=True, key="branding"):
-        st.switch_page("branding_agent.py")
+        st.switch_page("pages/branding_agent.py")
 
 with col3:
     st.markdown("## 🤖 Agent Builder")
@@ -57,7 +57,7 @@ with col3:
     """)
     
     if st.button("🤖 Launch Agent Builder", type="primary", use_container_width=True, key="agent"):
-        st.switch_page("gpt_agent_builder.py")
+        st.switch_page("pages/gpt_agent_builder.py")
 
 st.markdown("---")
 
