@@ -126,8 +126,20 @@ def render_dynamic_form(input_schema: List[Dict]) -> Dict:
 
 def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str, str]]) -> str:
     """Send message to agent and get response"""
-    try:
-        all_messages = [{"role": "system", "content": system_prompt}]
+    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type(Exception)
+    )
+    def _make_request():
+        all_messages = []
+        
+        # Only add system prompt if it's not empty
+        if system_prompt and system_prompt.strip():
+            all_messages.append({"role": "system", "content": system_prompt})
+        
         all_messages.extend(messages)
         
         response = client.chat.completions.create(
@@ -140,6 +152,9 @@ def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str,
         if not content:
             return "I apologize, but I couldn't generate a response. Please try again."
         return content
+    
+    try:
+        return _make_request()
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
@@ -148,7 +163,14 @@ def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str,
 
 def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -> Optional[str]:
     """Generate a branding image using gpt-image-1 (returns base64)"""
-    try:
+    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type(Exception)
+    )
+    def _make_request():
         # Note: gpt-image-1 returns images in base64 format only
         response = client.images.generate(
             model="gpt-image-1",
@@ -163,6 +185,9 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
             if image_base64:
                 return f"data:image/png;base64,{image_base64}"
         return None
+    
+    try:
+        return _make_request()
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
@@ -619,13 +644,12 @@ def main():
                             })
                             
                             response = f"I've created an image based on your request: '{prompt}'. You can also find it in the 🎨 Generate Images tab!"
+                            st.markdown(response)
+                            st.session_state.chat_history.append({"role": "assistant", "content": response, "image": image_data})
                         else:
                             response = "I tried to create an image for you, but encountered an issue. Please try the 🎨 Generate Images tab for more control over image creation."
-                        
-                        st.markdown(response)
-                        st.session_state.chat_history.append({"role": "assistant", "content": response, "image": image_data if image_data else None})
-                
-                st.rerun()
+                            st.markdown(response)
+                            st.session_state.chat_history.append({"role": "assistant", "content": response})
             else:
                 # Normal chat response
                 messages = []
@@ -639,15 +663,21 @@ def main():
                 
                 messages.append({"role": "user", "content": prompt})
                 
-                response = chat_with_agent(
-                    client,
-                    agent.get('system_prompt', ''),
-                    messages
-                )
-                
                 st.session_state.chat_history.append({"role": "user", "content": prompt})
+                
+                with st.chat_message("user"):
+                    st.markdown(prompt)
+                
+                with st.chat_message("assistant"):
+                    with st.spinner("Thinking..."):
+                        response = chat_with_agent(
+                            client,
+                            agent.get('system_prompt', ''),
+                            messages
+                        )
+                    st.markdown(response)
+                
                 st.session_state.chat_history.append({"role": "assistant", "content": response})
-                st.rerun()
     
     with tab2:
         st.markdown("### Generate Branding Images")
