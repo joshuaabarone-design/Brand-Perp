@@ -1,4 +1,5 @@
 import streamlit as st
+import streamlit.components.v1 as components
 import os
 import base64
 import json
@@ -6,6 +7,49 @@ from datetime import datetime
 from openai import OpenAI
 from supabase import create_client, Client
 from typing import Dict, List, Optional, Any
+
+# Replit Auth helper functions
+def get_replit_user() -> Optional[Dict[str, str]]:
+    """Get the current Replit authenticated user from headers"""
+    try:
+        # Use st.context.headers (modern Streamlit API)
+        headers = st.context.headers
+        if headers:
+            user_id = headers.get('X-Replit-User-Id')
+            user_name = headers.get('X-Replit-User-Name')
+            user_roles = headers.get('X-Replit-User-Roles', '')
+            
+            if user_id and user_name:
+                return {
+                    'id': user_id,
+                    'name': user_name,
+                    'roles': user_roles,
+                    'profile_image': headers.get('X-Replit-User-Profile-Image', ''),
+                    'url': headers.get('X-Replit-User-Url', '')
+                }
+    except Exception as e:
+        # Headers not available (local dev or st.context not accessible)
+        pass
+    
+    return None
+
+def render_replit_auth_button():
+    """Render the Replit Auth login button for unauthenticated users"""
+    auth_html = """
+    <div style="display: flex; justify-content: center; padding: 10px;">
+        <script 
+            authed="location.reload()" 
+            src="https://auth.util.repl.co/script.js">
+        </script>
+    </div>
+    <style>
+        /* Style the Replit auth button container */
+        div[style*="justify-content: center"] {
+            min-height: 50px;
+        }
+    </style>
+    """
+    components.html(auth_html, height=80)
 
 st.set_page_config(
     page_title="Market Branding Agent",
@@ -34,60 +78,6 @@ def init_supabase():
         return None
     
     return create_client(url, key)
-
-def signup_user(supabase: Client, email: str, password: str) -> tuple[bool, str]:
-    """Sign up a new user with email and password"""
-    try:
-        response = supabase.auth.sign_up({
-            "email": email,
-            "password": password
-        })
-        
-        if response.user:
-            return True, "Account created! Please check your email to verify your account."
-        else:
-            return False, "Failed to create account. Please try again."
-    except Exception as e:
-        error_msg = str(e)
-        if "already registered" in error_msg.lower():
-            return False, "This email is already registered. Please log in instead."
-        return False, f"Signup failed: {error_msg}"
-
-def login_user(supabase: Client, email: str, password: str) -> tuple[bool, str, Optional[Any]]:
-    """Log in a user with email and password"""
-    try:
-        response = supabase.auth.sign_in_with_password({
-            "email": email,
-            "password": password
-        })
-        
-        if response.user:
-            return True, "Login successful!", response.user
-        else:
-            return False, "Invalid email or password.", None
-    except Exception as e:
-        error_msg = str(e)
-        if "Invalid login credentials" in error_msg:
-            return False, "Invalid email or password.", None
-        return False, f"Login failed: {error_msg}", None
-
-def logout_user(supabase: Client) -> tuple[bool, str]:
-    """Log out the current user"""
-    try:
-        supabase.auth.sign_out()
-        return True, "Logged out successfully!"
-    except Exception as e:
-        return False, f"Logout failed: {str(e)}"
-
-def get_current_user(supabase: Client) -> Optional[Any]:
-    """Get the currently logged-in user"""
-    try:
-        response = supabase.auth.get_user()
-        if response and response.user:
-            return response.user
-        return None
-    except:
-        return None
 
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
@@ -304,15 +294,15 @@ Format your response as JSON with these exact keys: "Brand Colors", "Typography"
         return {}
 
 def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
-    """Save brand guidelines to Supabase with user authentication"""
+    """Save brand guidelines to Supabase with Replit Auth"""
     try:
-        # Get the current authenticated user
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
-            st.error("⚠️ You must be logged in to save guidelines. Please authenticate with Supabase.")
+        # Get the current Replit authenticated user from session state
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            st.error("⚠️ You must be logged in to save guidelines. Please sign in with Replit.")
             return False
         
-        user_id = user_response.user.id
+        user_id = current_user['id']
         
         # Prepare data with user_id for multi-tenant isolation
         data = {
@@ -328,8 +318,6 @@ def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str
         error_str = str(e)
         if 'PGRST205' in error_str or 'not find the table' in error_str:
             st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup_final.sql` file for instructions.")
-        elif 'new row violates row-level security policy' in error_str:
-            st.error("⚠️ Authentication error. Please ensure you're logged in to Supabase.")
         else:
             st.error(f"Failed to save guidelines: {str(e)}")
         import traceback
@@ -346,17 +334,17 @@ def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) ->
         offset: Number of records to skip (default 0)
     """
     try:
-        # Check authentication first
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
-            # User not authenticated - return empty list
-            # RLS will handle this too, but explicit check is clearer
+        # Check Replit authentication first
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             return []
         
-        # Use explicit column selection instead of SELECT *
-        # Note: RLS policies will automatically filter by user_id, but we rely on that
+        user_id = current_user['id']
+        
+        # Filter by user_id for multi-tenant isolation
         result = supabase.table('brand_guidelines')\
             .select('id, name, guidelines, brand_info, created_at, updated_at')\
+            .eq('user_id', user_id)\
             .order('created_at', desc=True)\
             .range(offset, offset + limit - 1)\
             .execute()
@@ -391,17 +379,19 @@ def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50)
         limit: Maximum number of results (default 50)
     """
     try:
-        # Check authentication first
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
+        # Check Replit authentication first
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             return []
         
+        user_id = current_user['id']
+        
         # Search using ILIKE for case-insensitive partial matching
-        # This leverages the pg_trgm index on name
-        # Note: RLS automatically filters to user's own guidelines
+        # Filter by user_id for multi-tenant isolation
         result = supabase.table('brand_guidelines')\
             .select('id, name, guidelines, brand_info, created_at, updated_at')\
-            .or_(f'name.ilike.%{search_term}%,guidelines.cs.{{"text":"{search_term}"}}')\
+            .eq('user_id', user_id)\
+            .ilike('name', f'%{search_term}%')\
             .order('created_at', desc=True)\
             .limit(limit)\
             .execute()
@@ -428,14 +418,16 @@ def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50)
 def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
     """Delete a saved brand guideline (user can only delete their own)"""
     try:
-        # Check authentication first
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
+        # Check Replit authentication first
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             st.error("⚠️ You must be logged in to delete guidelines.")
             return False
         
-        # RLS policy ensures user can only delete their own guidelines
-        supabase.table('brand_guidelines').delete().eq('id', guideline_id).execute()
+        user_id = current_user['id']
+        
+        # Filter by both id and user_id for multi-tenant isolation
+        supabase.table('brand_guidelines').delete().eq('id', guideline_id).eq('user_id', user_id).execute()
         return True
     except Exception as e:
         import traceback
@@ -447,12 +439,12 @@ def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
 def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
     """List all agents created by the current user"""
     try:
-        # Check authentication
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
+        # Check Replit authentication
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             return []
         
-        user_id = user_response.user.id
+        user_id = current_user['id']
         
         # Query agents table - filter by user_id for tenant isolation
         response = supabase.table('agents').select('id, name, document_name, created_at').eq('user_id', user_id).order('created_at', desc=True).execute()
@@ -467,13 +459,13 @@ def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
 def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration from database"""
     try:
-        # Check authentication
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
+        # Check Replit authentication
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             st.error("⚠️ You must be logged in to load agents.")
             return None
         
-        user_id = user_response.user.id
+        user_id = current_user['id']
         
         # Query specific agent - filter by both id and user_id for tenant isolation
         response = supabase.table('agents').select('*').eq('id', agent_id).eq('user_id', user_id).execute()
@@ -499,12 +491,12 @@ def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, An
 def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration by name from database"""
     try:
-        # Check authentication
-        user_response = supabase.auth.get_user()
-        if not user_response or not user_response.user:
+        # Check Replit authentication
+        current_user = st.session_state.get('current_user')
+        if not current_user:
             return None
         
-        user_id = user_response.user.id
+        user_id = current_user['id']
         
         # Query specific agent by name - filter by both name and user_id for tenant isolation
         response = supabase.table('agents').select('*').eq('name', agent_name).eq('user_id', user_id).execute()
@@ -599,7 +591,11 @@ def main():
     
     # Allow loading custom agents if logged in and Supabase is configured
     if supabase:
-        current_user = get_current_user(supabase)
+        # Check Replit Auth - get user from session state or headers
+        replit_user = get_replit_user()
+        if replit_user:
+            st.session_state.current_user = replit_user
+        current_user = st.session_state.get('current_user')
         if current_user:
             with st.sidebar.expander("🔄 Load Custom Agent", expanded=False):
                 st.caption("Load an agent created in Agent Builder")
@@ -652,81 +648,35 @@ def main():
     
     st.sidebar.markdown("---")
     
-    # Authentication UI in Sidebar
+    # Authentication UI in Sidebar using Replit Auth
+    st.sidebar.markdown("### 🔐 Account")
     
-    # Check authentication status
-    if supabase:
-        current_user = get_current_user(supabase)
+    # Get Replit user from headers
+    replit_user = get_replit_user()
+    
+    if replit_user:
+        # User is logged in via Replit Auth
+        st.session_state.current_user = replit_user
+        st.sidebar.success(f"✅ Logged in as: {replit_user['name']}")
         
-        if current_user:
-            # User is logged in - update session state
-            st.session_state.current_user = current_user
-            st.sidebar.success(f"✅ Logged in as: {current_user.email}")
-            if st.sidebar.button("🚪 Logout", use_container_width=True):
-                success, message = logout_user(supabase)
-                if success:
-                    # Clear all user-related session state
-                    st.session_state.current_user = None
-                    st.session_state.brand_guidelines = {}
-                    # Reset agent state to reload default agent
-                    if 'agent_loaded' in st.session_state:
-                        del st.session_state.agent_loaded
-                    if 'agent' in st.session_state:
-                        del st.session_state.agent
-                    st.success(message)
-                    st.rerun()
-                else:
-                    st.error(message)
-        else:
-            # User is not logged in - clear session state and show login/signup form
-            st.session_state.current_user = None
-            st.sidebar.markdown("### 🔐 Authentication")
-            
-            # Toggle between login and signup
-            auth_mode = st.sidebar.radio(
-                "Choose an option:",
-                ["Login", "Sign Up"],
-                key="auth_mode_radio"
-            )
-            
-            email = st.sidebar.text_input("Email", key="auth_email")
-            password = st.sidebar.text_input("Password", type="password", key="auth_password")
-            
-            if auth_mode == "Login":
-                if st.sidebar.button("🔓 Login", use_container_width=True, type="primary"):
-                    if email and password:
-                        success, message, user = login_user(supabase, email, password)
-                        if success:
-                            st.session_state.current_user = user
-                            # Reset agent state to trigger auto-load of StrataMuse
-                            if 'agent_loaded' in st.session_state:
-                                del st.session_state.agent_loaded
-                            if 'agent' in st.session_state:
-                                del st.session_state.agent
-                            st.success(message)
-                            st.rerun()
-                        else:
-                            st.error(message)
-                    else:
-                        st.warning("Please enter both email and password")
-            else:  # Sign Up
-                if st.sidebar.button("✨ Create Account", use_container_width=True, type="primary"):
-                    if email and password:
-                        if len(password) < 6:
-                            st.error("Password must be at least 6 characters long")
-                        else:
-                            success, message = signup_user(supabase, email, password)
-                            if success:
-                                st.success(message)
-                                st.info("Please switch to Login after verifying your email")
-                            else:
-                                st.error(message)
-                    else:
-                        st.warning("Please enter both email and password")
-            
-            st.sidebar.caption("💡 Create an account to save brand guidelines")
+        # Check if we need to reload agent after login
+        if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
+            st.session_state.previous_user = replit_user['id']
+            # Reset agent state to trigger auto-load of custom agent
+            if 'agent_loaded' in st.session_state:
+                del st.session_state.agent_loaded
+            if 'agent' in st.session_state:
+                del st.session_state.agent
+            st.rerun()
+        
+        st.sidebar.caption("💡 Signed in with Replit")
     else:
-        st.sidebar.warning("⚠️ Supabase not configured. Authentication disabled.")
+        # User is not logged in - show Replit Auth button
+        st.session_state.current_user = None
+        st.sidebar.markdown("Sign in to save brand guidelines and load custom agents:")
+        with st.sidebar:
+            render_replit_auth_button()
+        st.sidebar.caption("💡 Sign in with your Replit account")
     
     st.sidebar.markdown("---")
     st.sidebar.markdown("💡 **Tips:**")
@@ -1087,8 +1037,8 @@ def main():
                         )
                         
                         if st.button("💾 Save to Database", type="primary", key="save_to_db_button"):
-                            # Check authentication first
-                            current_user = get_current_user(supabase)
+                            # Check Replit authentication first
+                            current_user = st.session_state.get('current_user')
                             if not current_user:
                                 st.error("⚠️ You must be logged in to save guidelines. Please authenticate using the sidebar.")
                             elif not guideline_name:
