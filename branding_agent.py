@@ -439,13 +439,20 @@ Provide specific, visual details about the brand's identity."""
         
         if response.status_code == 200:
             data = response.json()
+            choices = data.get("choices", [{}])
+            first_choice = choices[0] if choices else {}
+            citations = data.get("citations", [])
+            if not citations and first_choice:
+                citations = first_choice.get("citations", [])
+            
             return {
-                "content": data.get("choices", [{}])[0].get("message", {}).get("content", ""),
-                "citations": data.get("citations", []),
+                "content": first_choice.get("message", {}).get("content", ""),
+                "citations": citations,
                 "model": data.get("model", ""),
                 "search_type": search_type
             }
         else:
+            print(f"Perplexity API returned status {response.status_code}: {response.text}")
             return None
     except Exception as e:
         print(f"Perplexity API error: {str(e)}")
