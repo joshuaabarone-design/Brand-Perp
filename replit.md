@@ -87,7 +87,8 @@ UI preference: Modern AgentForge-style design with dark theme.
   - **Layer 2 (Application)**: Database functions filter by user_id
 
 ### AI Model Configuration
-- **Chat/Vision/Guidelines**: Gemini 2.5 Flash (via Replit AI Integrations)
+- **Chat/Guidelines**: Gemini 2.5 Flash (via Replit AI Integrations)
+- **Vision Analysis**: Grok Vision (grok-2-vision-1212) via xAI API
 - **Image Generation**: Grok Aurora (grok-2-image-1212) via xAI API
 - **Web Search**: Perplexity llama-3.1-sonar-small-128k-online
 
@@ -101,7 +102,7 @@ UI preference: Modern AgentForge-style design with dark theme.
     - **Image Generation**: Grok Aurora (grok-2-image-1212) for visual assets
       - Download as JPEG with base64 decoding
       - Gallery management (view/remove)
-    - **Brand Fluency Review**: Gemini 2.5 Flash vision for image analysis against guidelines
+    - **Brand Fluency Review**: Grok Vision (grok-2-vision-1212) for image analysis against guidelines
     - **AI Brand Guideline Builder**: Gemini 2.5 Flash generates guidelines with JSON output
     - **Guidelines Export**: Export as Markdown or plain text files
     - **Authentication**: Replit Auth via st.context.headers

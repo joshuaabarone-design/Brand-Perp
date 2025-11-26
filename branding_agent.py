@@ -684,9 +684,16 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
         st.error(f"Image generation failed: {str(e)}")
         return None
 
-def analyze_image_with_guidelines(gemini_client, image_base64: str, guidelines: Dict[str, str]) -> str:
-    """Analyze an image against brand guidelines using Gemini vision"""
-    try:
+def analyze_image_with_guidelines(grok_client: OpenAI, image_base64: str, guidelines: Dict[str, str]) -> str:
+    """Analyze an image against brand guidelines using Grok Vision"""
+    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        retry=retry_if_exception_type(Exception)
+    )
+    def _make_request():
         guidelines_text = "\n".join([f"**{key}**: {value}" for key, value in guidelines.items() if value])
         
         analysis_prompt = f"""You are a brand consistency expert. Analyze this image against the following brand guidelines and provide detailed feedback on brand fluency.
@@ -704,32 +711,39 @@ def analyze_image_with_guidelines(gemini_client, image_base64: str, guidelines: 
 Be specific and constructive in your feedback."""
 
         if image_base64.startswith('data:'):
-            parts = image_base64.split(',')
-            mime_type = parts[0].split(':')[1].split(';')[0]
-            image_data = base64.b64decode(parts[1])
+            image_url = image_base64
         else:
-            mime_type = "image/png"
-            image_data = base64.b64decode(image_base64)
+            image_url = f"data:image/png;base64,{image_base64}"
 
-        response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[
-                analysis_prompt,
-                types.Part(
-                    inline_data=types.Blob(
-                        mime_type=mime_type,
-                        data=image_data
-                    )
-                )
+        response = grok_client.chat.completions.create(
+            model="grok-2-vision-1212",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": image_url,
+                                "detail": "high"
+                            }
+                        },
+                        {
+                            "type": "text",
+                            "text": analysis_prompt
+                        }
+                    ]
+                }
             ],
-            config=types.GenerateContentConfig(
-                max_output_tokens=2000
-            )
+            max_tokens=2000
         )
         
-        if not response.text:
-            return "I couldn't analyze the image. Please try again."
-        return response.text
+        if response.choices and len(response.choices) > 0:
+            return response.choices[0].message.content
+        return "I couldn't analyze the image. Please try again."
+    
+    try:
+        return _make_request()
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
@@ -1498,16 +1512,19 @@ def main():
                     st.info("No guidelines set. Set them in the Guidelines tab for better analysis.")
                 
                 if st.button("🔍 Analyze Brand Fluency", type="primary", use_container_width=True):
-                    with st.spinner("Analyzing..."):
-                        image_bytes = uploaded_file.getvalue()
-                        image_base64 = base64.b64encode(image_bytes).decode('utf-8')
-                        image_data_uri = f"data:image/{uploaded_file.type.split('/')[1]};base64,{image_base64}"
-                        
-                        analysis = analyze_image_with_guidelines(
-                            gemini_client,
-                            image_data_uri,
-                            st.session_state.brand_guidelines
-                        )
+                    if not grok_client:
+                        st.warning("Vision analysis requires xAI API key. Please add XAI_API_KEY in Secrets.")
+                    else:
+                        with st.spinner("Analyzing with Grok Vision..."):
+                            image_bytes = uploaded_file.getvalue()
+                            image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+                            image_data_uri = f"data:image/{uploaded_file.type.split('/')[1]};base64,{image_base64}"
+                            
+                            analysis = analyze_image_with_guidelines(
+                                grok_client,
+                                image_data_uri,
+                                st.session_state.brand_guidelines
+                            )
                         
                         st.session_state.image_reviews.insert(0, {
                             'image': image_data_uri,
