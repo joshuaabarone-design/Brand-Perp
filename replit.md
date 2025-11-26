@@ -4,6 +4,12 @@
 This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research with web/social search, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes GPT-4o for chat consultation and brand analysis, gpt-image-1 for visual asset generation, and Perplexity API for brand research. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Recent Changes (Nov 26, 2025)
+**Export & Download Features**:
+- **Image Downloads**: Download generated images as PNG files from the Create tab
+- **Guidelines Export**: Export brand guidelines as Markdown (.md) or Text (.txt) files
+- **Image Gallery Management**: Remove unwanted images from gallery
+- **Research Context Indicator**: Visual indicator in Consult tab when brand research is active
+
 **UI Redesign - AgentForge Style**:
 - **Modern Dark Theme**: Complete UI overhaul with indigo/purple gradient accents
   - Custom CSS injection via AGENTFORGE_STYLE constant
@@ -20,11 +26,11 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Requires PERPLEXITY_API_KEY secret
 
 **Tab Restructure** (5 tabs):
-1. **Consult**: Chat with AI branding agent
-2. **Research**: Brand research using Perplexity API (NEW)
-3. **Create**: Image generation with gpt-image-1
+1. **Consult**: Chat with AI branding agent (shows research context when active)
+2. **Research**: Brand research using Perplexity API
+3. **Create**: Image generation with download and gallery management
 4. **Analyze**: Brand fluency analysis with vision
-5. **Guidelines**: Brand guidelines builder and storage
+5. **Guidelines**: Brand guidelines builder with export options
 
 **Rebranding**:
 - Changed from "Market Branding Agent" to "Brand Forge AI"
@@ -53,6 +59,7 @@ UI preference: Modern AgentForge-style design with dark theme.
   - Gradient backgrounds and modern typography
   - 5-tab navigation: Consult, Research, Create, Analyze, Guidelines
   - Animated status indicators
+  - Download buttons for images and guidelines export
 
 ### Backend Architecture
 - **Language**: Python.
@@ -79,10 +86,13 @@ UI preference: Modern AgentForge-style design with dark theme.
     - **Brand Research**: Perplexity API integration for web/social brand research
       - Three research types: general, social, visual identity
       - Returns citations and sources
-      - Research context integrated into consultation
+      - Research context integrated into consultation with visual indicator
     - **Image Generation**: gpt-image-1 for visual assets with various size options
+      - Download as PNG with base64 decoding
+      - Gallery management (view/remove)
     - **Brand Fluency Review**: GPT-4o vision for image analysis against guidelines
     - **AI Brand Guideline Builder**: GPT-4o generates guidelines with JSON output
+    - **Guidelines Export**: Export as Markdown or plain text files
     - **Authentication**: Replit Auth via st.context.headers
     - **Brand Guidelines Storage**: Supabase with multi-tenant user_id filtering
     - **Custom Agent Integration**: Load custom agents from Supabase "agents" table
