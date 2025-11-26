@@ -18,10 +18,12 @@ This project is an AI-powered branding and marketing consultation platform. The 
   - Select and load custom agents or reset to default with one click
   - Multi-tenant security enforced at both application and database levels (user_id filtering + RLS policies)
   - Loading an agent clears chat history and updates the agent configuration
-- **Auto-Load StrataMuse Agent**: App automatically loads "StrataMuse" agent on startup for authenticated users
-  - Seamless fallback to default "WP Branding Agent" if StrataMuse not found or user not logged in
+- **Auto-Load Custom Agent**: App automatically loads configured agent on startup for authenticated users
+  - Default agent: "NeuroSemiotic Brand Architect" (configurable via `DEFAULT_AGENT_NAME` env var)
+  - Seamless fallback to default "WP Branding Agent" if configured agent not found or user not logged in
   - Agent state resets on login/logout to ensure correct agent is loaded
   - Function `load_agent_by_name()` queries agents by name for auto-loading
+  - **Pushed Updates**: Change `DEFAULT_AGENT_NAME` environment variable to switch default agent without code changes
 
 ## Application Structure
 - **branding_agent.py**: Main Market Branding Agent application (deployment entry point)

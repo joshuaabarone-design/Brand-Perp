@@ -559,12 +559,14 @@ def main():
     
     # Initialize session state - always check each key individually
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
-        # Try to load StrataMuse agent if user is logged in
+        # Try to load configured agent if user is logged in
+        # Agent name is configurable via DEFAULT_AGENT_NAME env var for pushed updates
         agent = None
+        default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
         if supabase:
-            agent = load_agent_by_name(supabase, 'StrataMuse')
+            agent = load_agent_by_name(supabase, default_agent_name)
         
-        # Fall back to default if StrataMuse not found or user not logged in
+        # Fall back to default if configured agent not found or user not logged in
         if not agent:
             agent = get_default_agent()
         

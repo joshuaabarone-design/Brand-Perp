@@ -68,5 +68,10 @@ localPort = 42399
 externalPort = 3001
 
 [[ports]]
-localPort = 45709
+localPort = 44755
 externalPort = 5000
+
+[userenv]
+
+[userenv.shared]
+DEFAULT_AGENT_NAME = "NeuroSemiotic Brand Architect"
