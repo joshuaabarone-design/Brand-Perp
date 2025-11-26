@@ -8,6 +8,8 @@ from datetime import datetime
 from openai import OpenAI
 from supabase import create_client, Client
 from typing import Dict, List, Optional, Any
+from google import genai
+from google.genai import types
 
 # Modern AgentForge-style CSS
 AGENTFORGE_STYLE = """
@@ -338,14 +340,32 @@ st.markdown(AGENTFORGE_STYLE, unsafe_allow_html=True)
 
 @st.cache_resource
 def init_openai():
+    """Initialize OpenAI client for image generation only"""
     api_key = os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY")
     base_url = os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL")
     
     if not api_key:
-        st.error("OpenAI API key not configured")
         return None
     
     return OpenAI(api_key=api_key, base_url=base_url)
+
+@st.cache_resource
+def init_gemini():
+    """Initialize Gemini client for chat and vision - using Replit AI Integrations"""
+    api_key = os.environ.get("AI_INTEGRATIONS_GEMINI_API_KEY")
+    base_url = os.environ.get("AI_INTEGRATIONS_GEMINI_BASE_URL")
+    
+    if not api_key or not base_url:
+        st.error("Gemini AI not configured")
+        return None
+    
+    return genai.Client(
+        api_key=api_key,
+        http_options={
+            'api_version': '',
+            'base_url': base_url
+        }
+    )
 
 @st.cache_resource
 def init_supabase():
@@ -576,33 +596,50 @@ def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     
     return user_inputs
 
-def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str, str]]) -> str:
-    """Send message to agent and get response"""
-    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, str]]) -> str:
+    """Send message to agent and get response using Gemini AI"""
+    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
+    
+    def is_rate_limit_error(exception: BaseException) -> bool:
+        error_msg = str(exception)
+        return ("429" in error_msg or "RATELIMIT_EXCEEDED" in error_msg or 
+                "quota" in error_msg.lower() or "rate limit" in error_msg.lower())
     
     @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        retry=retry_if_exception_type(Exception)
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=2, max=30),
+        retry=retry_if_exception(is_rate_limit_error),
+        reraise=True
     )
     def _make_request():
-        all_messages = []
-        
+        combined_prompt = ""
         if system_prompt and system_prompt.strip():
-            all_messages.append({"role": "system", "content": system_prompt})
+            combined_prompt = f"System Instructions: {system_prompt}\n\n"
         
-        all_messages.extend(messages)
+        conversation = ""
+        for msg in messages:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            if role == "user":
+                conversation += f"User: {content}\n"
+            elif role == "assistant":
+                conversation += f"Assistant: {content}\n"
+            elif role == "system":
+                combined_prompt += f"Context: {content}\n"
         
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=all_messages,
-            max_completion_tokens=2000
+        full_prompt = combined_prompt + conversation + "Assistant:"
+        
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=full_prompt,
+            config=types.GenerateContentConfig(
+                max_output_tokens=2000
+            )
         )
         
-        content = response.choices[0].message.content
-        if not content:
+        if not response.text:
             return "I apologize, but I couldn't generate a response. Please try again."
-        return content
+        return response.text
     
     try:
         return _make_request()
@@ -645,8 +682,8 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
         st.error(f"Image generation failed: {str(e)}")
         return None
 
-def analyze_image_with_guidelines(client: OpenAI, image_base64: str, guidelines: Dict[str, str]) -> str:
-    """Analyze an image against brand guidelines using GPT-4o vision"""
+def analyze_image_with_guidelines(gemini_client, image_base64: str, guidelines: Dict[str, str]) -> str:
+    """Analyze an image against brand guidelines using Gemini vision"""
     try:
         guidelines_text = "\n".join([f"**{key}**: {value}" for key, value in guidelines.items() if value])
         
@@ -664,37 +701,51 @@ def analyze_image_with_guidelines(client: OpenAI, image_base64: str, guidelines:
 
 Be specific and constructive in your feedback."""
 
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": analysis_prompt},
-                        {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": image_base64
-                            }
-                        }
-                    ]
-                }
+        if image_base64.startswith('data:'):
+            parts = image_base64.split(',')
+            mime_type = parts[0].split(':')[1].split(';')[0]
+            image_data = base64.b64decode(parts[1])
+        else:
+            mime_type = "image/png"
+            image_data = base64.b64decode(image_base64)
+
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=[
+                analysis_prompt,
+                types.Part(
+                    inline_data=types.Blob(
+                        mime_type=mime_type,
+                        data=image_data
+                    )
+                )
             ],
-            max_completion_tokens=2000
+            config=types.GenerateContentConfig(
+                max_output_tokens=2000
+            )
         )
         
-        content = response.choices[0].message.content
-        if not content:
+        if not response.text:
             return "I couldn't analyze the image. Please try again."
-        return content
+        return response.text
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
         print(f"Error in analyze_image_with_guidelines: {error_details}")
         return f"Image analysis failed: {str(e)}"
 
-def generate_brand_guidelines(client: OpenAI, brand_info: Dict[str, str]) -> Dict[str, str]:
-    """Generate comprehensive brand guidelines using GPT-4o based on user input"""
+def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict[str, str]:
+    """Generate comprehensive brand guidelines using Gemini AI based on user input"""
+    from pydantic import BaseModel
+    
+    class BrandGuidelines(BaseModel):
+        Brand_Colors: str
+        Typography: str
+        Tone_Voice: str
+        Visual_Style: str
+        Logo_Usage: str
+        Other_Guidelines: str
+    
     try:
         custom_directions = brand_info.get('custom_directions', '')
         custom_directions_section = ""
@@ -718,27 +769,37 @@ Please carefully follow these custom directions when creating the brand guidelin
 
 Please create detailed, specific brand guidelines for each of these six categories:
 
-1. **Brand Colors**: Specify a primary color palette with hex codes, secondary colors, and usage guidelines.
-2. **Typography**: Recommend specific font families for headings and body text with usage guidelines.
-3. **Tone & Voice**: Define the communication style, key adjectives, do's and don'ts for messaging.
-4. **Visual Style**: Describe the overall aesthetic, design principles, imagery style, and visual elements.
-5. **Logo Usage**: Provide guidelines for logo placement, minimum sizes, clear space, and what to avoid.
-6. **Other Guidelines**: Include any additional brand standards like photography style, iconography, etc.
+1. Brand_Colors: Specify a primary color palette with hex codes, secondary colors, and usage guidelines.
+2. Typography: Recommend specific font families for headings and body text with usage guidelines.
+3. Tone_Voice: Define the communication style, key adjectives, do's and don'ts for messaging.
+4. Visual_Style: Describe the overall aesthetic, design principles, imagery style, and visual elements.
+5. Logo_Usage: Provide guidelines for logo placement, minimum sizes, clear space, and what to avoid.
+6. Other_Guidelines: Include any additional brand standards like photography style, iconography, etc.
 
-Format your response as JSON with these exact keys: "Brand Colors", "Typography", "Tone & Voice", "Visual Style", "Logo Usage", "Other Guidelines"."""
+Provide detailed content for each category."""
 
-        response = client.chat.completions.create(
-            model="gpt-4o",
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-            max_completion_tokens=2000
+        response = gemini_client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=BrandGuidelines,
+                max_output_tokens=4000
+            )
         )
         
-        content = response.choices[0].message.content
-        if not content:
+        if not response.text:
             return {}
         
-        guidelines = json.loads(content)
+        raw_guidelines = json.loads(response.text)
+        guidelines = {
+            'Brand Colors': raw_guidelines.get('Brand_Colors', ''),
+            'Typography': raw_guidelines.get('Typography', ''),
+            'Tone & Voice': raw_guidelines.get('Tone_Voice', ''),
+            'Visual Style': raw_guidelines.get('Visual_Style', ''),
+            'Logo Usage': raw_guidelines.get('Logo_Usage', ''),
+            'Other Guidelines': raw_guidelines.get('Other_Guidelines', '')
+        }
         return guidelines
     except Exception as e:
         import traceback
@@ -1045,10 +1106,12 @@ def render_sidebar(supabase, agent):
         """, unsafe_allow_html=True)
 
 def main():
-    client = init_openai()
+    gemini_client = init_gemini()
+    openai_client = init_openai()
     supabase = init_supabase()
     
-    if not client:
+    if not gemini_client:
+        st.error("Gemini AI is required for this app. Please check the configuration.")
         st.stop()
     
     # Initialize session state
@@ -1161,7 +1224,7 @@ def main():
                 
                 with st.chat_message("assistant"):
                     with st.spinner("Creating your visual..."):
-                        image_data = generate_brand_image(client, prompt, "1024x1024")
+                        image_data = generate_brand_image(openai_client, prompt, "1024x1024")
                         
                         if image_data:
                             st.markdown("Here's your generated image:")
@@ -1208,7 +1271,7 @@ def main():
                 with st.chat_message("assistant"):
                     with st.spinner("Thinking..."):
                         response = chat_with_agent(
-                            client,
+                            gemini_client,
                             agent.get('system_prompt', ''),
                             messages
                         )
@@ -1350,9 +1413,11 @@ def main():
         if st.button("✨ Generate Image", type="primary", use_container_width=True):
             if not image_prompt:
                 st.warning("Please describe the image you want to create.")
+            elif not openai_client:
+                st.warning("Image generation requires OpenAI API key. Please configure it in Secrets.")
             else:
                 with st.spinner("Creating your visual..."):
-                    image_data = generate_brand_image(client, image_prompt, image_size)
+                    image_data = generate_brand_image(openai_client, image_prompt, image_size)
                     
                     if image_data:
                         if 'generated_images' not in st.session_state:
@@ -1435,7 +1500,7 @@ def main():
                         image_data_uri = f"data:image/{uploaded_file.type.split('/')[1]};base64,{image_base64}"
                         
                         analysis = analyze_image_with_guidelines(
-                            client,
+                            gemini_client,
                             image_data_uri,
                             st.session_state.brand_guidelines
                         )
@@ -1504,7 +1569,7 @@ def main():
                             'custom_directions': custom_directions
                         }
                         
-                        generated = generate_brand_guidelines(client, brand_info)
+                        generated = generate_brand_guidelines(gemini_client, brand_info)
                         
                         if generated:
                             st.session_state.brand_guidelines = generated
