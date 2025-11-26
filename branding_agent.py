@@ -1034,15 +1034,16 @@ def render_sidebar(supabase, agent):
         
         st.markdown("---")
         
-        # Agent status
+        # Current Agent section
+        st.markdown("### Current Agent")
         st.markdown(f"""
         <div class="agent-status">
             <div class="status-dot"></div>
-            <span>{agent.get('name', 'Brand Forge AI')}</span>
+            <span style="font-weight: 600;">{agent.get('name', 'Brand Forge AI')}</span>
         </div>
         """, unsafe_allow_html=True)
         
-        st.caption(f"Source: {agent.get('document_name', 'Built-in')}")
+        st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
         
         # Authentication section
         st.markdown("---")
