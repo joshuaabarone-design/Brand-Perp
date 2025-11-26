@@ -377,53 +377,54 @@ def init_supabase():
     
     return create_client(url, key)
 
-def search_brand_with_perplexity(query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
-    """Search for brand information using Perplexity API"""
-    api_key = os.environ.get("PERPLEXITY_API_KEY")
-    
-    if not api_key:
+def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
+    """Research brand information using Gemini AI"""
+    if not client:
         return None
     
     search_prompts = {
-        "general": f"""Research the brand/company "{query}" and provide comprehensive information about:
-1. Company overview and history
-2. Brand positioning and value proposition
-3. Target audience and market segment
-4. Key products or services
-5. Brand personality and voice
-6. Visual identity (logo description, colors, design style)
-7. Social media presence and engagement style
-8. Recent news or developments
-9. Competitive positioning
-10. Customer perception and reviews
+        "general": f"""You are a brand research analyst. Analyze the brand/company "{query}" and provide comprehensive information about:
 
-Provide factual, current information with specific details.""",
-        
-        "social": f"""Analyze the social media presence and branding of "{query}":
-1. Primary social media platforms used
-2. Content style and themes
-3. Engagement strategies
-4. Brand voice on social media
-5. Visual content style
-6. Hashtag usage
-7. Community engagement approach
-8. Influencer collaborations
-9. User-generated content strategy
-10. Recent campaigns or viral content
+1. **Company Overview**: History, founding, and evolution
+2. **Brand Positioning**: Value proposition and market position
+3. **Target Audience**: Demographics and market segment
+4. **Products/Services**: Key offerings
+5. **Brand Personality**: Voice, values, and character
+6. **Visual Identity**: Logo style, colors, design aesthetic
+7. **Social Media Presence**: Platforms and engagement style
+8. **Competitive Position**: Key differentiators
+9. **Customer Perception**: General reputation and reviews
+10. **Notable Campaigns**: Memorable marketing efforts
 
-Focus on current, observable social media branding elements.""",
+Provide detailed, well-structured information based on your knowledge.""",
         
-        "visual": f"""Describe the visual branding and identity of "{query}":
-1. Logo design and variations
-2. Primary and secondary brand colors (with hex codes if available)
-3. Typography and font choices
-4. Visual design style (minimalist, bold, playful, etc.)
-5. Photography and imagery style
-6. Iconography and graphic elements
-7. Packaging design (if applicable)
-8. Website design aesthetic
-9. Marketing material design patterns
-10. Brand guidelines or style observations
+        "social": f"""You are a social media brand analyst. Analyze the social media presence and branding of "{query}":
+
+1. **Primary Platforms**: Which social networks they use
+2. **Content Style**: Themes and content types
+3. **Engagement Strategies**: How they interact with followers
+4. **Brand Voice**: Tone and personality on social
+5. **Visual Content**: Style of images and videos
+6. **Hashtag Strategy**: Common hashtags used
+7. **Community Approach**: How they build community
+8. **Influencer Work**: Collaborations and partnerships
+9. **User Content**: UGC strategies
+10. **Notable Campaigns**: Viral or successful campaigns
+
+Focus on observable social media branding elements.""",
+        
+        "visual": f"""You are a visual brand analyst. Describe the visual branding and identity of "{query}":
+
+1. **Logo Design**: Description, variations, and evolution
+2. **Brand Colors**: Primary and secondary colors (include hex codes if known)
+3. **Typography**: Font choices and type hierarchy
+4. **Design Style**: Overall aesthetic (minimalist, bold, playful, etc.)
+5. **Photography Style**: Image treatment and subject matter
+6. **Iconography**: Graphic elements and icons used
+7. **Packaging**: Package design if applicable
+8. **Website Design**: Digital presence aesthetic
+9. **Marketing Materials**: Design patterns in ads and collateral
+10. **Brand Guidelines**: Observable style rules
 
 Provide specific, visual details about the brand's identity."""
     }
@@ -431,50 +432,25 @@ Provide specific, visual details about the brand's identity."""
     prompt = search_prompts.get(search_type, search_prompts["general"])
     
     try:
-        response = requests.post(
-            "https://api.perplexity.ai/chat/completions",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json"
-            },
-            json={
-                "model": "llama-3.1-sonar-small-128k-online",
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": "You are a brand research analyst. Provide detailed, factual information about brands based on current web data. Include specific details and cite sources when possible."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                "max_tokens": 2000,
-                "temperature": 0.2,
-                "return_related_questions": False
-            },
-            timeout=60
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config={
+                "temperature": 0.3,
+                "max_output_tokens": 2000
+            }
         )
         
-        if response.status_code == 200:
-            data = response.json()
-            choices = data.get("choices", [{}])
-            first_choice = choices[0] if choices else {}
-            citations = data.get("citations", [])
-            if not citations and first_choice:
-                citations = first_choice.get("citations", [])
-            
-            return {
-                "content": first_choice.get("message", {}).get("content", ""),
-                "citations": citations,
-                "model": data.get("model", ""),
-                "search_type": search_type
-            }
-        else:
-            print(f"Perplexity API returned status {response.status_code}: {response.text}")
-            return None
+        content = response.text if response.text else ""
+        
+        return {
+            "content": content,
+            "citations": [],
+            "model": "gemini-2.5-flash",
+            "search_type": search_type
+        }
     except Exception as e:
-        print(f"Perplexity API error: {str(e)}")
+        print(f"Gemini research error: {str(e)}")
         return None
 
 def generate_guidelines_export(guidelines: Dict[str, str], format_type: str = "markdown") -> str:
@@ -1273,7 +1249,7 @@ def main():
                 # Add research context if available
                 if st.session_state.get('research_results'):
                     research = st.session_state.research_results
-                    research_context = f"\n\nBrand Research Context (from web search):\n{research.get('content', '')[:2000]}"
+                    research_context = f"\n\nBrand Research Context:\n{research.get('content', '')[:2000]}"
                     messages.append({"role": "system", "content": research_context})
                 
                 for msg in st.session_state.chat_history:
@@ -1299,21 +1275,7 @@ def main():
     # TAB 2: Brand Research
     with tab2:
         st.markdown("### Brand Research")
-        st.markdown('<p style="color: #94a3b8;">Search the web and social media to understand existing brand presence</p>', unsafe_allow_html=True)
-        
-        # Check for Perplexity API key
-        has_perplexity = os.environ.get("PERPLEXITY_API_KEY") is not None
-        
-        if not has_perplexity:
-            st.markdown("""
-            <div class="feature-card" style="border-color: #f59e0b;">
-                <h4 style="color: #f59e0b; margin: 0 0 0.5rem 0;">⚠️ API Key Required</h4>
-                <p style="color: #94a3b8; margin: 0;">
-                    To enable brand research, please add your Perplexity API key to the Secrets.
-                    Get one at <a href="https://www.perplexity.ai/settings/api" style="color: #6366f1;">perplexity.ai/settings/api</a>
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+        st.markdown('<p style="color: #94a3b8;">Research brands and companies using AI-powered analysis</p>', unsafe_allow_html=True)
         
         col1, col2 = st.columns([3, 1])
         
@@ -1337,10 +1299,10 @@ def main():
             "Visual Identity": "visual"
         }
         
-        if st.button("🔍 Research Brand", type="primary", use_container_width=True, disabled=not has_perplexity):
+        if st.button("🔍 Research Brand", type="primary", use_container_width=True):
             if brand_query:
-                with st.spinner(f"Researching {brand_query}..."):
-                    result = search_brand_with_perplexity(brand_query, type_map[research_type])
+                with st.spinner(f"Researching {brand_query} with Gemini..."):
+                    result = search_brand_with_gemini(gemini_client, brand_query, type_map[research_type])
                     
                     if result:
                         st.session_state.research_results = result

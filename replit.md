@@ -1,7 +1,7 @@
 # Brand Forge AI
 
 ## Overview
-This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research with web/social search, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (gemini-2.5-flash) for chat consultation and brand analysis, Grok Aurora (grok-2-image-1212) for visual asset generation, and Perplexity API for brand research. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
+This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (gemini-2.5-flash) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Recent Changes (Nov 26, 2025)
 **AI Model Switch - Gemini AI + Grok Aurora**:
@@ -28,15 +28,14 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Custom scrollbars and refined input styling
 
 **New Features**:
-- **Brand Research Tab**: New Perplexity API integration for web/social brand research
+- **Brand Research Tab**: Gemini-powered brand research and analysis
   - Three research types: General Overview, Social Media Focus, Visual Identity
-  - Displays citations/sources from web search
   - Research context can be used in consultation
-  - Requires PERPLEXITY_API_KEY secret
+  - Uses existing Gemini integration (no additional API key needed)
 
 **Tab Restructure** (5 tabs):
 1. **Consult**: Chat with AI branding agent (shows research context when active)
-2. **Research**: Brand research using Perplexity API
+2. **Research**: Brand research using Gemini AI
 3. **Create**: Image generation with download and gallery management
 4. **Analyze**: Brand fluency analysis with vision
 5. **Guidelines**: Brand guidelines builder with export options
@@ -76,7 +75,7 @@ UI preference: Modern AgentForge-style design with dark theme.
 - **AI Integration**: 
   - Gemini client (google-genai) for chat, vision, and guidelines generation
   - Grok/xAI client for image generation (OpenAI SDK compatible)
-- **Web Search**: Perplexity API for brand research.
+- **Brand Research**: Gemini AI for brand analysis.
 - **Resilience**: Tenacity library for retry logic with exponential backoff.
 
 ### Design Patterns
@@ -90,14 +89,13 @@ UI preference: Modern AgentForge-style design with dark theme.
 - **Chat/Guidelines**: Gemini 2.5 Flash (via Replit AI Integrations)
 - **Vision Analysis**: Grok Vision (grok-2-vision-1212) via xAI API
 - **Image Generation**: Grok Aurora (grok-2-image-1212) via xAI API
-- **Web Search**: Perplexity llama-3.1-sonar-small-128k-online
+- **Brand Research**: Gemini 2.5 Flash (AI-powered analysis)
 
 ### Technical Implementations
 - **Brand Forge AI**:
     - **Chat Consultation**: Gemini 2.5 Flash with conversation context for branding advice
-    - **Brand Research**: Perplexity API integration for web/social brand research
+    - **Brand Research**: Gemini AI for brand research and analysis
       - Three research types: general, social, visual identity
-      - Returns citations and sources
       - Research context integrated into consultation with visual indicator
     - **Image Generation**: Grok Aurora (grok-2-image-1212) for visual assets
       - Download as JPEG with base64 decoding
@@ -117,16 +115,15 @@ UI preference: Modern AgentForge-style design with dark theme.
 ## External Dependencies
 
 ### Third-Party Services
-- **Google Gemini AI**: Chat, vision, and guidelines generation (via Replit AI Integrations)
-- **xAI Grok API**: Image generation with Aurora (grok-2-image-1212)
-- **Perplexity API**: Brand research web/social search (requires PERPLEXITY_API_KEY)
+- **Google Gemini AI**: Chat, brand research, and guidelines generation (via Replit AI Integrations)
+- **xAI Grok API**: Vision analysis and image generation with Aurora (grok-2-image-1212)
 - **Replit Auth**: User authentication via HTTP headers
 - **Supabase**: Data storage for guidelines and agents
 
 ### Python Libraries
 - **streamlit**: Web application framework
 - **google-genai**: Google Gemini AI client
-- **requests**: HTTP client for Perplexity API
+- **requests**: HTTP client for API calls
 - **openai**: OpenAI-compatible API client (for Grok image generation)
 - **tenacity**: Retry logic
 - **supabase**: Supabase client
@@ -137,5 +134,4 @@ UI preference: Modern AgentForge-style design with dark theme.
 - `XAI_API_KEY`: xAI API key for Grok image generation (required for image features)
 - `SUPABASE_URL`: Supabase project URL
 - `SUPABASE_KEY`: Supabase API key
-- `PERPLEXITY_API_KEY`: Perplexity API key for brand research (optional)
 - `DEFAULT_AGENT_NAME`: Optional default agent name for auto-loading
