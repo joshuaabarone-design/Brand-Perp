@@ -3,16 +3,298 @@ import streamlit.components.v1 as components
 import os
 import base64
 import json
+import requests
 from datetime import datetime
 from openai import OpenAI
 from supabase import create_client, Client
 from typing import Dict, List, Optional, Any
 
+# Modern AgentForge-style CSS
+AGENTFORGE_STYLE = """
+<style>
+    /* Dark theme with indigo/purple accents */
+    :root {
+        --primary: #6366f1;
+        --primary-hover: #818cf8;
+        --secondary: #8b5cf6;
+        --accent: #a855f7;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --bg-primary: #0f172a;
+        --bg-secondary: #1e293b;
+        --bg-card: #1e293b;
+        --bg-card-hover: #334155;
+        --text-primary: #f1f5f9;
+        --text-secondary: #94a3b8;
+        --border: #334155;
+    }
+    
+    /* Main container styling */
+    .stApp {
+        background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%);
+    }
+    
+    /* Header styling */
+    .main-header {
+        background: linear-gradient(90deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+    
+    .sub-header {
+        color: #94a3b8;
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+    }
+    
+    /* Card styling */
+    .agent-card {
+        background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+        border: 1px solid #334155;
+        border-radius: 16px;
+        padding: 1.5rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+    }
+    
+    .agent-card:hover {
+        border-color: #6366f1;
+        box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+        transform: translateY(-2px);
+    }
+    
+    .feature-card {
+        background: rgba(30, 41, 59, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 1.25rem;
+        margin: 0.5rem 0;
+        transition: all 0.2s ease;
+    }
+    
+    .feature-card:hover {
+        border-color: #6366f1;
+        background: rgba(30, 41, 59, 0.95);
+    }
+    
+    /* Sidebar styling */
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #0f172a 0%, #1e1b4b 100%);
+        border-right: 1px solid #334155;
+    }
+    
+    section[data-testid="stSidebar"] .stMarkdown {
+        color: #e2e8f0;
+    }
+    
+    /* Button styling */
+    .stButton > button {
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 0.75rem 1.5rem;
+        font-weight: 600;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 14px 0 rgba(99, 102, 241, 0.3);
+    }
+    
+    .stButton > button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+    }
+    
+    .stButton > button[kind="secondary"] {
+        background: transparent;
+        border: 1px solid #6366f1;
+        color: #6366f1;
+    }
+    
+    /* Tab styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(15, 23, 42, 0.8);
+        padding: 8px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+    }
+    
+    .stTabs [data-baseweb="tab"] {
+        background: transparent;
+        border-radius: 8px;
+        color: #94a3b8;
+        padding: 0.75rem 1.25rem;
+        font-weight: 500;
+    }
+    
+    .stTabs [aria-selected="true"] {
+        background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        color: white;
+    }
+    
+    /* Input styling */
+    .stTextInput > div > div > input,
+    .stTextArea > div > div > textarea,
+    .stSelectbox > div > div > div {
+        background: #1e293b;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        color: #f1f5f9;
+    }
+    
+    .stTextInput > div > div > input:focus,
+    .stTextArea > div > div > textarea:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+    }
+    
+    /* Chat message styling */
+    .stChatMessage {
+        background: rgba(30, 41, 59, 0.6);
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 1rem;
+    }
+    
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        background: rgba(30, 41, 59, 0.8);
+        border: 1px solid #334155;
+        border-radius: 8px;
+        color: #f1f5f9;
+    }
+    
+    /* Success/Info/Warning styling */
+    .stSuccess {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid #10b981;
+        border-radius: 8px;
+    }
+    
+    .stInfo {
+        background: rgba(99, 102, 241, 0.1);
+        border: 1px solid #6366f1;
+        border-radius: 8px;
+    }
+    
+    .stWarning {
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid #f59e0b;
+        border-radius: 8px;
+    }
+    
+    /* Metric styling */
+    .metric-card {
+        background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+        border: 1px solid #334155;
+        border-radius: 12px;
+        padding: 1.25rem;
+        text-align: center;
+    }
+    
+    .metric-value {
+        font-size: 2rem;
+        font-weight: 700;
+        background: linear-gradient(90deg, #6366f1 0%, #a855f7 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    
+    .metric-label {
+        color: #94a3b8;
+        font-size: 0.875rem;
+        margin-top: 0.5rem;
+    }
+    
+    /* Divider styling */
+    hr {
+        border: none;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, #334155, transparent);
+        margin: 1.5rem 0;
+    }
+    
+    /* Research card styling */
+    .research-result {
+        background: linear-gradient(145deg, rgba(99, 102, 241, 0.1) 0%, rgba(139, 92, 246, 0.05) 100%);
+        border: 1px solid #6366f1;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin: 1rem 0;
+    }
+    
+    .source-badge {
+        display: inline-block;
+        background: rgba(99, 102, 241, 0.2);
+        color: #a5b4fc;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        margin: 0.25rem;
+    }
+    
+    /* Agent status indicator */
+    .agent-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 1rem;
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid #10b981;
+        border-radius: 20px;
+        color: #10b981;
+        font-size: 0.875rem;
+    }
+    
+    .status-dot {
+        width: 8px;
+        height: 8px;
+        background: #10b981;
+        border-radius: 50%;
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.5; }
+    }
+    
+    /* Hide default Streamlit elements */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+        background: #0f172a;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+        background: #475569;
+    }
+</style>
+"""
+
 # Replit Auth helper functions
 def get_replit_user() -> Optional[Dict[str, str]]:
     """Get the current Replit authenticated user from headers"""
     try:
-        # Use st.context.headers (modern Streamlit API)
         headers = st.context.headers
         if headers:
             user_id = headers.get('X-Replit-User-Id')
@@ -28,7 +310,6 @@ def get_replit_user() -> Optional[Dict[str, str]]:
                     'url': headers.get('X-Replit-User-Url', '')
                 }
     except Exception as e:
-        # Headers not available (local dev or st.context not accessible)
         pass
     
     return None
@@ -42,20 +323,18 @@ def render_replit_auth_button():
             src="https://auth.util.repl.co/script.js">
         </script>
     </div>
-    <style>
-        /* Style the Replit auth button container */
-        div[style*="justify-content: center"] {
-            min-height: 50px;
-        }
-    </style>
     """
-    components.html(auth_html, height=80)
+    components.html(auth_html, height=60)
 
 st.set_page_config(
-    page_title="Market Branding Agent",
-    page_icon="🎯",
-    layout="wide"
+    page_title="Brand Forge AI",
+    page_icon="🔮",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
+
+# Inject custom CSS
+st.markdown(AGENTFORGE_STYLE, unsafe_allow_html=True)
 
 @st.cache_resource
 def init_openai():
@@ -79,12 +358,105 @@ def init_supabase():
     
     return create_client(url, key)
 
+def search_brand_with_perplexity(query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
+    """Search for brand information using Perplexity API"""
+    api_key = os.environ.get("PERPLEXITY_API_KEY")
+    
+    if not api_key:
+        return None
+    
+    search_prompts = {
+        "general": f"""Research the brand/company "{query}" and provide comprehensive information about:
+1. Company overview and history
+2. Brand positioning and value proposition
+3. Target audience and market segment
+4. Key products or services
+5. Brand personality and voice
+6. Visual identity (logo description, colors, design style)
+7. Social media presence and engagement style
+8. Recent news or developments
+9. Competitive positioning
+10. Customer perception and reviews
+
+Provide factual, current information with specific details.""",
+        
+        "social": f"""Analyze the social media presence and branding of "{query}":
+1. Primary social media platforms used
+2. Content style and themes
+3. Engagement strategies
+4. Brand voice on social media
+5. Visual content style
+6. Hashtag usage
+7. Community engagement approach
+8. Influencer collaborations
+9. User-generated content strategy
+10. Recent campaigns or viral content
+
+Focus on current, observable social media branding elements.""",
+        
+        "visual": f"""Describe the visual branding and identity of "{query}":
+1. Logo design and variations
+2. Primary and secondary brand colors (with hex codes if available)
+3. Typography and font choices
+4. Visual design style (minimalist, bold, playful, etc.)
+5. Photography and imagery style
+6. Iconography and graphic elements
+7. Packaging design (if applicable)
+8. Website design aesthetic
+9. Marketing material design patterns
+10. Brand guidelines or style observations
+
+Provide specific, visual details about the brand's identity."""
+    }
+    
+    prompt = search_prompts.get(search_type, search_prompts["general"])
+    
+    try:
+        response = requests.post(
+            "https://api.perplexity.ai/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "llama-3.1-sonar-small-128k-online",
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": "You are a brand research analyst. Provide detailed, factual information about brands based on current web data. Include specific details and cite sources when possible."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                "max_tokens": 2000,
+                "temperature": 0.2,
+                "return_related_questions": False
+            },
+            timeout=60
+        )
+        
+        if response.status_code == 200:
+            data = response.json()
+            return {
+                "content": data.get("choices", [{}])[0].get("message", {}).get("content", ""),
+                "citations": data.get("citations", []),
+                "model": data.get("model", ""),
+                "search_type": search_type
+            }
+        else:
+            return None
+    except Exception as e:
+        print(f"Perplexity API error: {str(e)}")
+        return None
+
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
     user_inputs = {}
     
-    st.markdown("### 📝 Your Information")
-    st.markdown("Please provide the following information to help the agent assist you better:")
+    st.markdown("### Your Information")
+    st.markdown('<p style="color: #94a3b8;">Provide details to help the agent assist you better</p>', unsafe_allow_html=True)
     
     for field in input_schema:
         field_name = field.get('field_name', field.get('label', ''))
@@ -126,7 +498,6 @@ def chat_with_agent(client: OpenAI, system_prompt: str, messages: List[Dict[str,
     def _make_request():
         all_messages = []
         
-        # Only add system prompt if it's not empty
         if system_prompt and system_prompt.strip():
             all_messages.append({"role": "system", "content": system_prompt})
         
@@ -161,7 +532,6 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
         retry=retry_if_exception_type(Exception)
     )
     def _make_request():
-        # Note: gpt-image-1 returns images in base64 format only
         response = client.images.generate(
             model="gpt-image-1",
             prompt=prompt,
@@ -190,7 +560,7 @@ def analyze_image_with_guidelines(client: OpenAI, image_base64: str, guidelines:
     try:
         guidelines_text = "\n".join([f"**{key}**: {value}" for key, value in guidelines.items() if value])
         
-        analysis_prompt = f"""You are a brand consistency expert. Analyze this image against the following brand guidelines and provide detailed feedback on brand fluency (how well it aligns with the brand standards).
+        analysis_prompt = f"""You are a brand consistency expert. Analyze this image against the following brand guidelines and provide detailed feedback on brand fluency.
 
 **Brand Guidelines:**
 {guidelines_text if guidelines_text else "No specific guidelines provided - analyze general brand quality"}
@@ -245,7 +615,7 @@ def generate_brand_guidelines(client: OpenAI, brand_info: Dict[str, str]) -> Dic
 **IMPORTANT - Custom User Directions:**
 {custom_directions}
 
-Please carefully follow these custom directions when creating the brand guidelines. These are specific requirements from the user that should guide your recommendations."""
+Please carefully follow these custom directions when creating the brand guidelines."""
 
         prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
 
@@ -258,19 +628,14 @@ Please carefully follow these custom directions when creating the brand guidelin
 
 Please create detailed, specific brand guidelines for each of these six categories:
 
-1. **Brand Colors**: Specify a primary color palette with hex codes, secondary colors, and usage guidelines. Consider the industry and brand personality.
+1. **Brand Colors**: Specify a primary color palette with hex codes, secondary colors, and usage guidelines.
+2. **Typography**: Recommend specific font families for headings and body text with usage guidelines.
+3. **Tone & Voice**: Define the communication style, key adjectives, do's and don'ts for messaging.
+4. **Visual Style**: Describe the overall aesthetic, design principles, imagery style, and visual elements.
+5. **Logo Usage**: Provide guidelines for logo placement, minimum sizes, clear space, and what to avoid.
+6. **Other Guidelines**: Include any additional brand standards like photography style, iconography, etc.
 
-2. **Typography**: Recommend specific font families for headings and body text. Include usage guidelines and hierarchy.
-
-3. **Tone & Voice**: Define the communication style, key adjectives that describe the tone, do's and don'ts for messaging.
-
-4. **Visual Style**: Describe the overall aesthetic, design principles, imagery style, use of whitespace, and visual elements.
-
-5. **Logo Usage**: Provide guidelines for logo placement, minimum sizes, clear space requirements, variations, and what to avoid.
-
-6. **Other Guidelines**: Include any additional brand standards like photography style, iconography, patterns, or special considerations.
-
-Format your response as JSON with these exact keys: "Brand Colors", "Typography", "Tone & Voice", "Visual Style", "Logo Usage", "Other Guidelines". Each value should be a detailed paragraph (3-5 sentences minimum) that provides specific, actionable guidance."""
+Format your response as JSON with these exact keys: "Brand Colors", "Typography", "Tone & Voice", "Visual Style", "Logo Usage", "Other Guidelines"."""
 
         response = client.chat.completions.create(
             model="gpt-4o",
@@ -283,7 +648,6 @@ Format your response as JSON with these exact keys: "Brand Colors", "Typography"
         if not content:
             return {}
         
-        import json
         guidelines = json.loads(content)
         return guidelines
     except Exception as e:
@@ -296,15 +660,13 @@ Format your response as JSON with these exact keys: "Brand Colors", "Typography"
 def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
     """Save brand guidelines to Supabase with Replit Auth"""
     try:
-        # Get the current Replit authenticated user from session state
         current_user = st.session_state.get('current_user')
         if not current_user:
-            st.error("⚠️ You must be logged in to save guidelines. Please sign in with Replit.")
+            st.error("You must be logged in to save guidelines. Please sign in with Replit.")
             return False
         
         user_id = current_user['id']
         
-        # Prepare data with user_id for multi-tenant isolation
         data = {
             'user_id': user_id,
             'name': name,
@@ -317,31 +679,20 @@ def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str
     except Exception as e:
         error_str = str(e)
         if 'PGRST205' in error_str or 'not find the table' in error_str:
-            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup_final.sql` file for instructions.")
+            st.error("Database table not found. Please run the SQL setup script.")
         else:
             st.error(f"Failed to save guidelines: {str(e)}")
-        import traceback
-        error_details = traceback.format_exc()
-        print(f"Error saving brand guidelines: {error_details}")
         return False
 
 def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
-    """Load saved brand guidelines from Supabase with pagination
-    
-    Args:
-        supabase: Supabase client
-        limit: Maximum number of records to retrieve (default 50)
-        offset: Number of records to skip (default 0)
-    """
+    """Load saved brand guidelines from Supabase with pagination"""
     try:
-        # Check Replit authentication first
         current_user = st.session_state.get('current_user')
         if not current_user:
             return []
         
         user_id = current_user['id']
         
-        # Filter by user_id for multi-tenant isolation
         result = supabase.table('brand_guidelines')\
             .select('id, name, guidelines, brand_info, created_at, updated_at')\
             .eq('user_id', user_id)\
@@ -362,32 +713,19 @@ def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) ->
                 })
         return guidelines_list
     except Exception as e:
-        error_str = str(e)
-        if 'PGRST205' in error_str or 'not find the table' in error_str:
-            st.error("⚠️ Database table not found. Please run the SQL setup script in your Supabase dashboard. See `supabase_setup.sql` file for instructions.")
         import traceback
-        error_details = traceback.format_exc()
-        print(f"Error loading brand guidelines: {error_details}")
+        print(f"Error loading brand guidelines: {traceback.format_exc()}")
         return []
 
 def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50) -> List[Dict[str, Any]]:
-    """Search brand guidelines by name or content
-    
-    Args:
-        supabase: Supabase client
-        search_term: Text to search for in name or guideline content
-        limit: Maximum number of results (default 50)
-    """
+    """Search brand guidelines by name or content"""
     try:
-        # Check Replit authentication first
         current_user = st.session_state.get('current_user')
         if not current_user:
             return []
         
         user_id = current_user['id']
         
-        # Search using ILIKE for case-insensitive partial matching
-        # Filter by user_id for multi-tenant isolation
         result = supabase.table('brand_guidelines')\
             .select('id, name, guidelines, brand_info, created_at, updated_at')\
             .eq('user_id', user_id)\
@@ -409,44 +747,32 @@ def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50)
                 })
         return guidelines_list
     except Exception as e:
-        import traceback
-        error_details = traceback.format_exc()
-        print(f"Error searching brand guidelines: {error_details}")
-        st.error(f"Search failed: {str(e)}")
+        print(f"Error searching brand guidelines: {str(e)}")
         return []
 
 def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
-    """Delete a saved brand guideline (user can only delete their own)"""
+    """Delete a saved brand guideline"""
     try:
-        # Check Replit authentication first
         current_user = st.session_state.get('current_user')
         if not current_user:
-            st.error("⚠️ You must be logged in to delete guidelines.")
+            st.error("You must be logged in to delete guidelines.")
             return False
         
         user_id = current_user['id']
-        
-        # Filter by both id and user_id for multi-tenant isolation
         supabase.table('brand_guidelines').delete().eq('id', guideline_id).eq('user_id', user_id).execute()
         return True
     except Exception as e:
-        import traceback
-        error_details = traceback.format_exc()
-        print(f"Error deleting brand guidelines: {error_details}")
         st.error(f"Failed to delete guidelines: {str(e)}")
         return False
 
 def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
     """List all agents created by the current user"""
     try:
-        # Check Replit authentication
         current_user = st.session_state.get('current_user')
         if not current_user:
             return []
         
         user_id = current_user['id']
-        
-        # Query agents table - filter by user_id for tenant isolation
         response = supabase.table('agents').select('id, name, document_name, created_at').eq('user_id', user_id).order('created_at', desc=True).execute()
         
         if response.data:
@@ -459,15 +785,11 @@ def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
 def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration from database"""
     try:
-        # Check Replit authentication
         current_user = st.session_state.get('current_user')
         if not current_user:
-            st.error("⚠️ You must be logged in to load agents.")
             return None
         
         user_id = current_user['id']
-        
-        # Query specific agent - filter by both id and user_id for tenant isolation
         response = supabase.table('agents').select('*').eq('id', agent_id).eq('user_id', user_id).execute()
         
         if response.data and len(response.data) > 0:
@@ -479,26 +801,19 @@ def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, An
                 'system_prompt': agent_data.get('system_prompt', ''),
                 'input_schema': agent_data.get('input_schema', [])
             }
-        else:
-            # Log if agent not found or doesn't belong to user
-            print(f"Agent {agent_id} not found or doesn't belong to user {user_id}")
         return None
     except Exception as e:
-        st.error(f"Failed to load agent: {str(e)}")
         print(f"Error loading agent: {str(e)}")
         return None
 
 def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration by name from database"""
     try:
-        # Check Replit authentication
         current_user = st.session_state.get('current_user')
         if not current_user:
             return None
         
         user_id = current_user['id']
-        
-        # Query specific agent by name - filter by both name and user_id for tenant isolation
         response = supabase.table('agents').select('*').eq('name', agent_name).eq('user_id', user_id).execute()
         
         if response.data and len(response.data) > 0:
@@ -510,9 +825,6 @@ def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, 
                 'system_prompt': agent_data.get('system_prompt', ''),
                 'input_schema': agent_data.get('input_schema', [])
             }
-        else:
-            # Log if agent not found or doesn't belong to user
-            print(f"Agent '{agent_name}' not found for user {user_id}")
         return None
     except Exception as e:
         print(f"Error loading agent by name: {str(e)}")
@@ -522,43 +834,140 @@ def get_default_agent() -> Dict[str, Any]:
     """Get default branding agent configuration"""
     return {
         'id': None,
-        'name': 'WP Branding Agent',
-        'document_name': 'Built-in Marketing Expert',
-        'system_prompt': '''You are a professional marketing and branding consultant with expertise in helping businesses develop and strengthen their brand identity. Your role is to provide strategic guidance on:
+        'name': 'Brand Forge AI',
+        'document_name': 'Built-in Brand Strategist',
+        'system_prompt': '''You are Brand Forge AI, an elite brand strategist and marketing consultant with expertise in helping businesses develop and strengthen their brand identity. Your role is to provide strategic guidance on:
 
-- Brand positioning and messaging
-- Target audience analysis and segmentation
-- Marketing strategy and campaign development
-- Content strategy and storytelling
+- Brand positioning and messaging architecture
+- Target audience analysis and persona development
+- Marketing strategy and campaign ideation
+- Content strategy and brand storytelling
 - Visual identity and brand guidelines
 - Digital marketing and social media strategy
 - Customer engagement and retention
 - Competitive analysis and differentiation
 
-You ask thoughtful questions to understand the client's business, industry, goals, and challenges. Then you provide actionable, specific recommendations tailored to their needs. You communicate in a professional yet approachable manner, making complex marketing concepts easy to understand.''',
+You ask thoughtful questions to understand the client's business, industry, goals, and challenges. Then you provide actionable, specific recommendations tailored to their needs. You communicate in a professional yet approachable manner, making complex marketing concepts easy to understand.
+
+When discussing visual branding, always consider colors, typography, imagery style, and overall aesthetic. Be specific with recommendations - suggest actual color palettes, font pairings, and design directions.''',
         'input_schema': []
     }
 
+def render_sidebar(supabase, agent):
+    """Render the modern sidebar"""
+    with st.sidebar:
+        # Logo and branding
+        st.markdown("""
+        <div style="text-align: center; padding: 1rem 0;">
+            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔮</div>
+            <div style="font-size: 1.25rem; font-weight: 700; background: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Brand Forge AI</div>
+            <div style="font-size: 0.75rem; color: #94a3b8;">AI-Powered Brand Strategy</div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        st.markdown("---")
+        
+        # Agent status
+        st.markdown(f"""
+        <div class="agent-status">
+            <div class="status-dot"></div>
+            <span>{agent.get('name', 'Brand Forge AI')}</span>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        st.caption(f"Source: {agent.get('document_name', 'Built-in')}")
+        
+        # Authentication section
+        st.markdown("---")
+        st.markdown("### Account")
+        
+        replit_user = get_replit_user()
+        
+        if replit_user:
+            st.session_state.current_user = replit_user
+            st.success(f"Signed in as {replit_user['name']}")
+            
+            if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
+                st.session_state.previous_user = replit_user['id']
+                if 'agent_loaded' in st.session_state:
+                    del st.session_state.agent_loaded
+                if 'agent' in st.session_state:
+                    del st.session_state.agent
+                st.rerun()
+        else:
+            st.session_state.current_user = None
+            st.markdown('<p style="color: #94a3b8; font-size: 0.875rem;">Sign in to save your work</p>', unsafe_allow_html=True)
+            render_replit_auth_button()
+        
+        # Agent selection (if logged in)
+        if supabase and st.session_state.get('current_user'):
+            st.markdown("---")
+            st.markdown("### Switch Agent")
+            
+            user_agents = list_user_agents(supabase)
+            
+            if user_agents:
+                agent_options = ["Brand Forge AI (Default)"] + [
+                    f"{a.get('name', 'Unnamed')}"
+                    for a in user_agents
+                ]
+                
+                selected = st.selectbox(
+                    "Select agent",
+                    agent_options,
+                    key="agent_selector",
+                    label_visibility="collapsed"
+                )
+                
+                if st.button("Load Selected", use_container_width=True):
+                    if selected == "Brand Forge AI (Default)":
+                        st.session_state.agent = get_default_agent()
+                        st.session_state.chat_history = []
+                        st.rerun()
+                    else:
+                        idx = agent_options.index(selected) - 1
+                        agent_data = user_agents[idx]
+                        loaded = load_agent_from_db(supabase, agent_data['id'])
+                        if loaded:
+                            st.session_state.agent = loaded
+                            st.session_state.chat_history = []
+                            st.rerun()
+        
+        # Quick actions
+        st.markdown("---")
+        st.markdown("### Quick Actions")
+        
+        if st.button("🔄 New Conversation", use_container_width=True):
+            st.session_state.chat_history = []
+            st.rerun()
+        
+        # Features info
+        st.markdown("---")
+        st.markdown("""
+        <div style="color: #94a3b8; font-size: 0.75rem;">
+            <strong style="color: #e2e8f0;">Features:</strong><br>
+            • AI Brand Consultation<br>
+            • Brand Research<br>
+            • Visual Asset Generation<br>
+            • Brand Fluency Analysis<br>
+            • Guidelines Builder
+        </div>
+        """, unsafe_allow_html=True)
+
 def main():
-    st.title("🎯 Market Branding Agent")
-    st.markdown("Your AI-powered branding and marketing assistant")
-    
     client = init_openai()
     supabase = init_supabase()
     
     if not client:
         st.stop()
     
-    # Initialize session state - always check each key individually
+    # Initialize session state
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
-        # Try to load configured agent if user is logged in
-        # Agent name is configurable via DEFAULT_AGENT_NAME env var for pushed updates
         agent = None
         default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
         if supabase:
             agent = load_agent_by_name(supabase, default_agent_name)
         
-        # Fall back to default if configured agent not found or user not logged in
         if not agent:
             agent = get_default_agent()
         
@@ -580,158 +989,65 @@ def main():
     if 'current_user' not in st.session_state:
         st.session_state.current_user = None
     
+    if 'research_results' not in st.session_state:
+        st.session_state.research_results = {}
+    
     agent = st.session_state.agent
     
-    # Agent selection UI in Sidebar
-    st.sidebar.markdown("### 🤖 Agent Configuration")
+    # Render sidebar
+    render_sidebar(supabase, agent)
     
-    # Show current agent info
-    st.sidebar.markdown(f"**Current Agent:** {agent.get('name', 'Branding Agent')}")
-    st.sidebar.markdown(f"**Source:** {agent.get('document_name', 'N/A')}")
+    # Main header
+    st.markdown('<h1 class="main-header">Brand Forge AI</h1>', unsafe_allow_html=True)
+    st.markdown('<p class="sub-header">Your AI-powered brand strategy and visual identity platform</p>', unsafe_allow_html=True)
     
-    # Allow loading custom agents if logged in and Supabase is configured
-    if supabase:
-        # Check Replit Auth - get user from session state or headers
-        replit_user = get_replit_user()
-        if replit_user:
-            st.session_state.current_user = replit_user
-        current_user = st.session_state.get('current_user')
-        if current_user:
-            with st.sidebar.expander("🔄 Load Custom Agent", expanded=False):
-                st.caption("Load an agent created in Agent Builder")
-                
-                # Get list of user's agents
-                user_agents = list_user_agents(supabase)
-                
-                if user_agents:
-                    # Create selection options
-                    agent_options = ["[Default Built-in Agent]"] + [
-                        f"{a.get('name', 'Unnamed')} ({a.get('document_name', 'N/A')})"
-                        for a in user_agents
-                    ]
-                    
-                    selected_index = st.selectbox(
-                        "Select an agent:",
-                        range(len(agent_options)),
-                        format_func=lambda i: agent_options[i],
-                        key="agent_selector"
-                    )
-                    
-                    col1, col2 = st.columns(2)
-                    
-                    with col1:
-                        if st.button("Load Agent", type="primary", use_container_width=True):
-                            if selected_index == 0:
-                                # Load default agent
-                                st.session_state.agent = get_default_agent()
-                                st.session_state.chat_history = []
-                                st.success("Loaded default agent!")
-                                st.rerun()
-                            else:
-                                # Load custom agent from database
-                                agent_data = user_agents[selected_index - 1]
-                                loaded_agent = load_agent_from_db(supabase, agent_data['id'])
-                                if loaded_agent:
-                                    st.session_state.agent = loaded_agent
-                                    st.session_state.chat_history = []
-                                    st.success(f"Loaded {loaded_agent['name']}!")
-                                    st.rerun()
-                    
-                    with col2:
-                        if st.button("Reset", use_container_width=True):
-                            st.session_state.agent = get_default_agent()
-                            st.session_state.chat_history = []
-                            st.success("Reset to default!")
-                            st.rerun()
-                else:
-                    st.info("No custom agents found. Create agents in the Agent Builder app!")
-    
-    st.sidebar.markdown("---")
-    
-    # Authentication UI in Sidebar using Replit Auth
-    st.sidebar.markdown("### 🔐 Account")
-    
-    # Get Replit user from headers
-    replit_user = get_replit_user()
-    
-    if replit_user:
-        # User is logged in via Replit Auth
-        st.session_state.current_user = replit_user
-        st.sidebar.success(f"✅ Logged in as: {replit_user['name']}")
-        
-        # Check if we need to reload agent after login
-        if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
-            st.session_state.previous_user = replit_user['id']
-            # Reset agent state to trigger auto-load of custom agent
-            if 'agent_loaded' in st.session_state:
-                del st.session_state.agent_loaded
-            if 'agent' in st.session_state:
-                del st.session_state.agent
-            st.rerun()
-        
-        st.sidebar.caption("💡 Signed in with Replit")
-    else:
-        # User is not logged in - show Replit Auth button
-        st.session_state.current_user = None
-        st.sidebar.markdown("Sign in to save brand guidelines and load custom agents:")
-        with st.sidebar:
-            render_replit_auth_button()
-        st.sidebar.caption("💡 Sign in with your Replit account")
-    
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("💡 **Tips:**")
-    st.sidebar.markdown("- Ask about branding strategies")
-    st.sidebar.markdown("- Get marketing advice")
-    st.sidebar.markdown("- Generate brand visuals")
-    st.sidebar.markdown("- Review image brand fluency")
-    st.sidebar.markdown("- Set brand guidelines")
-    
-    if st.sidebar.button("🔄 Start New Conversation"):
-        st.session_state.chat_history = []
-        st.rerun()
-    
+    # Input schema form if available
     input_schema = agent.get('input_schema', [])
-    
     if input_schema:
         with st.expander("📋 Your Profile", expanded=False):
             user_inputs = render_dynamic_form(input_schema)
-            
-            if st.button("💾 Save My Information", type="primary"):
+            if st.button("Save Information", type="primary"):
                 st.session_state.user_context = user_inputs
-                st.success("✓ Information saved! The agent will use this in our conversation.")
+                st.success("Information saved!")
     
-    st.markdown("---")
+    # Main tabs with modern styling
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "💬 Consult", 
+        "🔍 Research", 
+        "🎨 Create", 
+        "📊 Analyze",
+        "📋 Guidelines"
+    ])
     
-    tab1, tab2, tab3 = st.tabs(["💬 Chat", "🎨 Generate Images", "🔍 Review Images"])
-    
+    # TAB 1: Chat Consultation
     with tab1:
-        st.markdown("### Chat with Your Branding Agent")
+        st.markdown("### Brand Consultation")
+        st.markdown('<p style="color: #94a3b8;">Get expert advice on branding, marketing, and visual identity</p>', unsafe_allow_html=True)
         
-        for message in st.session_state.chat_history:
-            with st.chat_message(message["role"]):
-                # Show image if this message has one
-                if message.get("image"):
-                    st.image(message["image"], use_container_width=True)
-                st.markdown(message["content"])
+        # Chat container
+        chat_container = st.container()
         
-        if prompt := st.chat_input("Ask me anything about your brand, marketing, or business..."):
+        with chat_container:
+            for message in st.session_state.chat_history:
+                with st.chat_message(message["role"]):
+                    if message.get("image"):
+                        st.image(message["image"], use_container_width=True)
+                    st.markdown(message["content"])
+        
+        # Chat input
+        if prompt := st.chat_input("Ask about branding, marketing, or request visuals..."):
             user_context = st.session_state.get('user_context', {})
             
-            # Check if user is requesting image generation
-            image_request_keywords = [
-                'create', 'generate', 'make', 'design', 'show me', 'visualize',
-                'logo', 'image', 'graphic', 'visual', 'picture', 'illustration',
-                'color palette', 'mood board', 'social media post', 'brand aesthetic'
-            ]
+            # Check for image generation request
+            image_keywords = ['create', 'generate', 'make', 'design', 'show me', 'visualize',
+                            'logo', 'image', 'graphic', 'visual', 'picture', 'illustration',
+                            'color palette', 'mood board', 'social media post', 'brand aesthetic']
             
             prompt_lower = prompt.lower()
-            is_image_request = any(keyword in prompt_lower for keyword in image_request_keywords)
+            is_image_request = any(k in prompt_lower for k in image_keywords)
+            is_creation = any(w in prompt_lower for w in ['create', 'generate', 'make', 'design', 'show'])
             
-            # Also check if it's asking for creation/generation
-            is_creation_request = any(word in prompt_lower for word in ['create', 'generate', 'make', 'design', 'show'])
-            
-            if is_image_request and is_creation_request:
-                # This looks like an image generation request - create the image
+            if is_image_request and is_creation:
                 st.session_state.chat_history.append({"role": "user", "content": prompt})
                 
                 with st.chat_message("user"):
@@ -739,14 +1055,12 @@ def main():
                 
                 with st.chat_message("assistant"):
                     with st.spinner("Creating your visual..."):
-                        # Generate image based on user's request
                         image_data = generate_brand_image(client, prompt, "1024x1024")
                         
                         if image_data:
-                            st.markdown("✨ Here's your generated image:")
+                            st.markdown("Here's your generated image:")
                             st.image(image_data, use_container_width=True)
                             
-                            # Save to generated images
                             if 'generated_images' not in st.session_state:
                                 st.session_state.generated_images = []
                             st.session_state.generated_images.insert(0, {
@@ -755,26 +1069,31 @@ def main():
                                 'size': "1024x1024"
                             })
                             
-                            response = f"I've created an image based on your request: '{prompt}'. You can also find it in the 🎨 Generate Images tab!"
+                            response = f"I've created an image based on your request. You can also find it in the Create tab!"
                             st.markdown(response)
                             st.session_state.chat_history.append({"role": "assistant", "content": response, "image": image_data})
                         else:
-                            response = "I tried to create an image for you, but encountered an issue. Please try the 🎨 Generate Images tab for more control over image creation."
+                            response = "I encountered an issue creating the image. Please try the Create tab for more control."
                             st.markdown(response)
                             st.session_state.chat_history.append({"role": "assistant", "content": response})
             else:
-                # Normal chat response
+                # Normal chat
                 messages = []
                 
                 if user_context:
                     context_str = "User Information:\n" + "\n".join([f"- {k}: {v}" for k, v in user_context.items() if v])
                     messages.append({"role": "system", "content": context_str})
                 
+                # Add research context if available
+                if st.session_state.get('research_results'):
+                    research = st.session_state.research_results
+                    research_context = f"\n\nBrand Research Context (from web search):\n{research.get('content', '')[:2000]}"
+                    messages.append({"role": "system", "content": research_context})
+                
                 for msg in st.session_state.chat_history:
                     messages.append({"role": msg["role"], "content": msg["content"]})
                 
                 messages.append({"role": "user", "content": prompt})
-                
                 st.session_state.chat_history.append({"role": "user", "content": prompt})
                 
                 with st.chat_message("user"):
@@ -791,18 +1110,105 @@ def main():
                 
                 st.session_state.chat_history.append({"role": "assistant", "content": response})
     
+    # TAB 2: Brand Research
     with tab2:
-        st.markdown("### Generate Branding Images")
-        st.markdown("Create visual assets for your brand using AI-powered image generation.")
+        st.markdown("### Brand Research")
+        st.markdown('<p style="color: #94a3b8;">Search the web and social media to understand existing brand presence</p>', unsafe_allow_html=True)
+        
+        # Check for Perplexity API key
+        has_perplexity = os.environ.get("PERPLEXITY_API_KEY") is not None
+        
+        if not has_perplexity:
+            st.markdown("""
+            <div class="feature-card" style="border-color: #f59e0b;">
+                <h4 style="color: #f59e0b; margin: 0 0 0.5rem 0;">⚠️ API Key Required</h4>
+                <p style="color: #94a3b8; margin: 0;">
+                    To enable brand research, please add your Perplexity API key to the Secrets.
+                    Get one at <a href="https://www.perplexity.ai/settings/api" style="color: #6366f1;">perplexity.ai/settings/api</a>
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+        
+        col1, col2 = st.columns([3, 1])
+        
+        with col1:
+            brand_query = st.text_input(
+                "Enter brand or company name",
+                placeholder="e.g., Nike, Apple, Tesla, or any company name",
+                key="brand_research_query"
+            )
+        
+        with col2:
+            research_type = st.selectbox(
+                "Research type",
+                ["General Overview", "Social Media Focus", "Visual Identity"],
+                key="research_type"
+            )
+        
+        type_map = {
+            "General Overview": "general",
+            "Social Media Focus": "social",
+            "Visual Identity": "visual"
+        }
+        
+        if st.button("🔍 Research Brand", type="primary", use_container_width=True, disabled=not has_perplexity):
+            if brand_query:
+                with st.spinner(f"Researching {brand_query}..."):
+                    result = search_brand_with_perplexity(brand_query, type_map[research_type])
+                    
+                    if result:
+                        st.session_state.research_results = result
+                        st.session_state.research_query = brand_query
+                        st.success(f"Research complete for {brand_query}!")
+                    else:
+                        st.error("Failed to retrieve brand information. Please try again.")
+            else:
+                st.warning("Please enter a brand or company name to research.")
+        
+        # Display research results
+        if st.session_state.get('research_results'):
+            result = st.session_state.research_results
+            query = st.session_state.get('research_query', 'Unknown')
+            
+            st.markdown(f"""
+            <div class="research-result">
+                <h3 style="color: #f1f5f9; margin: 0 0 1rem 0;">📊 Research Results: {query}</h3>
+            </div>
+            """, unsafe_allow_html=True)
+            
+            st.markdown(result.get('content', ''))
+            
+            # Sources
+            citations = result.get('citations', [])
+            if citations:
+                st.markdown("---")
+                st.markdown("**Sources:**")
+                for idx, cite in enumerate(citations[:5]):
+                    st.markdown(f'<span class="source-badge">{cite}</span>', unsafe_allow_html=True)
+            
+            # Action buttons
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("💬 Use in Consultation", use_container_width=True):
+                    st.success("Research context added to your consultation! Go to the Consult tab to discuss.")
+            with col2:
+                if st.button("🗑️ Clear Research", use_container_width=True):
+                    st.session_state.research_results = {}
+                    st.rerun()
+    
+    # TAB 3: Image Generation
+    with tab3:
+        st.markdown("### Create Visual Assets")
+        st.markdown('<p style="color: #94a3b8;">Generate logos, mood boards, and brand visuals with AI</p>', unsafe_allow_html=True)
         
         if 'current_image_prompt' not in st.session_state:
             st.session_state.current_image_prompt = ""
         
-        col1, col2 = st.columns([2, 1])
+        col1, col2 = st.columns([3, 1])
         
         with col1:
             image_prompt = st.text_area(
-                "Describe the image you want to create:",
+                "Describe your visual",
                 value=st.session_state.current_image_prompt,
                 placeholder="e.g., A modern minimalist logo for a tech startup with blue and white colors",
                 height=100,
@@ -810,47 +1216,36 @@ def main():
             )
         
         with col2:
-            st.markdown("**Image Size:**")
+            st.markdown("**Size:**")
             image_size = st.selectbox(
-                "Select size",
+                "Size",
                 ["1024x1024", "1792x1024", "1024x1792"],
                 index=0,
-                help="Square (1024x1024), Landscape (1792x1024), or Portrait (1024x1792)",
                 label_visibility="collapsed"
             )
         
-        st.markdown("**💡 Example Prompts:**")
-        example_col1, example_col2 = st.columns(2)
+        # Quick prompts
+        st.markdown("**Quick Templates:**")
+        cols = st.columns(4)
         
-        with example_col1:
-            if st.button("🎯 Logo Concept"):
-                prompt = "A professional minimalist logo design for a tech company, clean and modern, using blue and silver colors"
-                st.session_state.current_image_prompt = prompt
-                st.session_state["image_prompt"] = prompt
-                st.rerun()
-            if st.button("🎨 Brand Colors"):
-                prompt = "A sophisticated color palette mood board for a luxury brand, featuring elegant combinations of colors with sample swatches"
-                st.session_state.current_image_prompt = prompt
-                st.session_state["image_prompt"] = prompt
-                st.rerun()
+        templates = [
+            ("🎯 Logo", "A professional minimalist logo design for a tech company, clean and modern, using blue and silver colors"),
+            ("🎨 Colors", "A sophisticated color palette mood board for a luxury brand with elegant color combinations"),
+            ("📱 Social", "An engaging social media post design with modern typography and vibrant colors"),
+            ("🖼️ Mood", "A cohesive brand mood board with textures, colors, and visual elements for a wellness brand")
+        ]
         
-        with example_col2:
-            if st.button("📱 Social Media Post"):
-                prompt = "An engaging social media post design with modern typography and vibrant colors for a lifestyle brand"
-                st.session_state.current_image_prompt = prompt
-                st.session_state["image_prompt"] = prompt
-                st.rerun()
-            if st.button("🖼️ Brand Aesthetic"):
-                prompt = "A mood board showing a cohesive brand aesthetic with textures, colors, and visual elements for a wellness brand"
-                st.session_state.current_image_prompt = prompt
-                st.session_state["image_prompt"] = prompt
-                st.rerun()
+        for idx, (label, template_prompt) in enumerate(templates):
+            with cols[idx]:
+                if st.button(label, use_container_width=True):
+                    st.session_state.current_image_prompt = template_prompt
+                    st.rerun()
         
-        if st.button("🎨 Generate Image", type="primary", use_container_width=True):
+        if st.button("✨ Generate Image", type="primary", use_container_width=True):
             if not image_prompt:
-                st.warning("Please enter a description for the image you want to create.")
+                st.warning("Please describe the image you want to create.")
             else:
-                with st.spinner("Creating your brand image... This may take a few moments."):
+                with st.spinner("Creating your visual..."):
                     image_data = generate_brand_image(client, image_prompt, image_size)
                     
                     if image_data:
@@ -862,240 +1257,32 @@ def main():
                             'prompt': image_prompt,
                             'size': image_size
                         })
-                        st.success("✅ Image generated successfully!")
+                        st.success("Image generated!")
                         st.rerun()
         
+        # Generated images gallery
         if 'generated_images' in st.session_state and st.session_state.generated_images:
             st.markdown("---")
-            st.markdown("### 🖼️ Generated Images")
+            st.markdown("### Generated Images")
             
             for idx, img_data in enumerate(st.session_state.generated_images):
                 with st.container():
-                    st.image(img_data['data'], caption=img_data['prompt'], use_container_width=True)
+                    st.image(img_data['data'], caption=img_data['prompt'][:100] + "...", use_container_width=True)
                     st.caption(f"Size: {img_data['size']}")
                     st.markdown("---")
     
-    with tab3:
-        st.markdown("### Review Images Against Brand Guidelines")
-        st.markdown("Upload images to check their brand fluency and consistency with your brand standards.")
-        
-        with st.expander("🤖 AI Brand Guideline Builder", expanded=False):
-            st.markdown("Let AI help you create comprehensive brand guidelines based on your brand information.")
-            
-            col1, col2 = st.columns(2)
-            
-            with col1:
-                brand_name = st.text_input(
-                    "Brand Name",
-                    placeholder="e.g., TechFlow Solutions",
-                    help="The name of your brand or company",
-                    key="builder_brand_name"
-                )
-                
-                industry = st.text_input(
-                    "Industry",
-                    placeholder="e.g., Technology, Healthcare, Fashion, Food & Beverage",
-                    help="What industry or sector does your brand operate in?",
-                    key="builder_industry"
-                )
-                
-                target_audience = st.text_area(
-                    "Target Audience",
-                    placeholder="e.g., Tech-savvy millennials aged 25-40, working professionals seeking productivity tools",
-                    help="Who are your ideal customers?",
-                    height=100,
-                    key="builder_target_audience"
-                )
-            
-            with col2:
-                brand_personality = st.text_area(
-                    "Brand Personality",
-                    placeholder="e.g., Innovative, trustworthy, approachable, modern, professional",
-                    help="What are the key personality traits of your brand?",
-                    height=100,
-                    key="builder_brand_personality"
-                )
-                
-                additional_context = st.text_area(
-                    "Additional Context (Optional)",
-                    placeholder="e.g., We value sustainability, our competitors are X and Y, we want to stand out by...",
-                    help="Any other information that would help create better guidelines",
-                    height=100,
-                    key="builder_additional_context"
-                )
-            
-            st.markdown("**Custom AI Directions (Optional)**")
-            custom_directions = st.text_area(
-                "Provide specific instructions for the AI",
-                placeholder="e.g., Focus on warm, earthy colors. Use casual, friendly tone. Emphasize eco-friendly messaging. Avoid corporate jargon.",
-                help="Give the AI specific directions about what to emphasize, avoid, or focus on in the guidelines",
-                height=100,
-                key="builder_custom_directions",
-                label_visibility="collapsed"
-            )
-            
-            if st.button("✨ Generate Brand Guidelines with AI", type="primary", use_container_width=True):
-                if not brand_name or not industry:
-                    st.warning("Please provide at least a brand name and industry to generate guidelines.")
-                else:
-                    with st.spinner("Creating comprehensive brand guidelines... This may take a moment."):
-                        brand_info = {
-                            'brand_name': brand_name,
-                            'industry': industry,
-                            'target_audience': target_audience,
-                            'brand_personality': brand_personality,
-                            'additional_context': additional_context,
-                            'custom_directions': custom_directions
-                        }
-                        
-                        generated_guidelines = generate_brand_guidelines(client, brand_info)
-                        
-                        if generated_guidelines:
-                            st.session_state.brand_guidelines = generated_guidelines
-                            st.session_state.guidelines_generated = True
-                            st.success("✅ Brand guidelines generated! Review and edit them below, then save.")
-                            st.rerun()
-            
-            if st.session_state.get('guidelines_generated', False):
-                st.info("💡 AI-generated guidelines are loaded below. Review and edit them as needed, then click 'Save Brand Guidelines'.")
-        
-        guidelines_expanded = st.session_state.get('guidelines_generated', False) or bool(st.session_state.brand_guidelines.get('Brand Colors', ''))
-        
-        with st.expander("📋 Brand Guidelines", expanded=guidelines_expanded):
-            st.markdown("Define your brand standards to get more accurate feedback:")
-            
-            col1, col2 = st.columns(2)
-            
-            with col1:
-                brand_colors = st.text_area(
-                    "Brand Colors",
-                    value=st.session_state.brand_guidelines.get('Brand Colors', ''),
-                    placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35 (Orange), Accent: #2ECC71",
-                    height=120
-                )
-                
-                typography = st.text_area(
-                    "Typography",
-                    value=st.session_state.brand_guidelines.get('Typography', ''),
-                    placeholder="e.g., Headings: Montserrat Bold, Body: Open Sans Regular",
-                    height=120
-                )
-                
-                tone_voice = st.text_area(
-                    "Tone & Voice",
-                    value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
-                    placeholder="e.g., Professional yet approachable, clear and concise, avoid jargon",
-                    height=120
-                )
-            
-            with col2:
-                visual_style = st.text_area(
-                    "Visual Style",
-                    value=st.session_state.brand_guidelines.get('Visual Style', ''),
-                    placeholder="e.g., Minimalist design, clean lines, plenty of white space, modern aesthetic",
-                    height=120
-                )
-                
-                logo_usage = st.text_area(
-                    "Logo Usage",
-                    value=st.session_state.brand_guidelines.get('Logo Usage', ''),
-                    placeholder="e.g., Minimum size 40px, clear space on all sides, don't distort or rotate",
-                    height=120
-                )
-                
-                other_guidelines = st.text_area(
-                    "Other Guidelines",
-                    value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
-                    placeholder="e.g., Always use rounded corners, avoid gradients, maintain 60-30-10 color rule",
-                    height=120
-                )
-            
-            if st.button("💾 Save Changes (Local)", type="primary", help="Saves your edits to this session. Use 'Save to Database' below to save permanently."):
-                st.session_state.brand_guidelines = {
-                    'Brand Colors': brand_colors,
-                    'Typography': typography,
-                    'Tone & Voice': tone_voice,
-                    'Visual Style': visual_style,
-                    'Logo Usage': logo_usage,
-                    'Other Guidelines': other_guidelines
-                }
-                st.success("✅ Changes saved to this session! To save permanently, use 'Save to Database' below.")
-        
-        if supabase:
-            with st.expander("💾 Saved Brand Guidelines", expanded=False):
-                st.markdown("Save your brand guidelines for future use or load previously saved guidelines.")
-                
-                tab_save, tab_load = st.tabs(["Save Current Guidelines", "Load Saved Guidelines"])
-                
-                with tab_save:
-                    if any(st.session_state.brand_guidelines.values()):
-                        guideline_name = st.text_input(
-                            "Name for these guidelines",
-                            placeholder="e.g., TechFlow Brand Guidelines 2025",
-                            help="Give your guidelines a memorable name",
-                            key="save_guideline_name"
-                        )
-                        
-                        if st.button("💾 Save to Database", type="primary", key="save_to_db_button"):
-                            # Check Replit authentication first
-                            current_user = st.session_state.get('current_user')
-                            if not current_user:
-                                st.error("⚠️ You must be logged in to save guidelines. Please authenticate using the sidebar.")
-                            elif not guideline_name:
-                                st.warning("Please enter a name for your guidelines.")
-                            else:
-                                if save_brand_guidelines(supabase, guideline_name, st.session_state.brand_guidelines):
-                                    st.success(f"✅ '{guideline_name}' saved successfully!")
-                                    st.session_state.guidelines_saved = True
-                    else:
-                        st.info("Create or load brand guidelines first, then you can save them here.")
-                
-                with tab_load:
-                    saved_guidelines = load_brand_guidelines(supabase)
-                    
-                    if saved_guidelines:
-                        st.markdown(f"**{len(saved_guidelines)} saved guideline(s) found:**")
-                        
-                        for idx, saved in enumerate(saved_guidelines):
-                            with st.container():
-                                col1, col2, col3 = st.columns([3, 1, 1])
-                                
-                                with col1:
-                                    st.markdown(f"**{saved['name']}**")
-                                    created_date = saved.get('created_at', '')
-                                    if created_date:
-                                        try:
-                                            date_obj = datetime.fromisoformat(created_date.replace('Z', '+00:00'))
-                                            st.caption(f"Created: {date_obj.strftime('%Y-%m-%d %H:%M')}")
-                                        except:
-                                            st.caption(f"Created: {created_date}")
-                                
-                                with col2:
-                                    if st.button("📥 Load", key=f"load_{saved['id']}"):
-                                        st.session_state.brand_guidelines = saved['guidelines']
-                                        st.success(f"✅ Loaded '{saved['name']}'")
-                                        st.rerun()
-                                
-                                with col3:
-                                    if st.button("🗑️ Delete", key=f"delete_{saved['id']}"):
-                                        if delete_brand_guidelines(supabase, saved['id']):
-                                            st.success(f"✅ Deleted '{saved['name']}'")
-                                            st.rerun()
-                                
-                                st.markdown("---")
-                    else:
-                        st.info("No saved guidelines found. Create and save some guidelines to see them here!")
-        
-        st.markdown("---")
-        st.markdown("### Upload Image for Review")
+    # TAB 4: Image Analysis
+    with tab4:
+        st.markdown("### Brand Fluency Analysis")
+        st.markdown('<p style="color: #94a3b8;">Upload images to check alignment with your brand guidelines</p>', unsafe_allow_html=True)
         
         uploaded_file = st.file_uploader(
-            "Choose an image to analyze",
+            "Upload an image to analyze",
             type=['png', 'jpg', 'jpeg', 'webp'],
-            help="Upload a logo, social post, ad, or any brand material to review"
+            help="Upload a logo, social post, ad, or any brand material"
         )
         
-        if uploaded_file is not None:
+        if uploaded_file:
             col1, col2 = st.columns([1, 1])
             
             with col1:
@@ -1103,8 +1290,16 @@ def main():
                 st.image(uploaded_file, use_container_width=True)
             
             with col2:
+                st.markdown("**Guidelines Applied:**")
+                if any(st.session_state.brand_guidelines.values()):
+                    for key, value in st.session_state.brand_guidelines.items():
+                        if value:
+                            st.markdown(f"**{key}**: {value[:50]}...")
+                else:
+                    st.info("No guidelines set. Set them in the Guidelines tab for better analysis.")
+                
                 if st.button("🔍 Analyze Brand Fluency", type="primary", use_container_width=True):
-                    with st.spinner("Analyzing image against your brand guidelines... This may take a moment."):
+                    with st.spinner("Analyzing..."):
                         image_bytes = uploaded_file.getvalue()
                         image_base64 = base64.b64encode(image_bytes).decode('utf-8')
                         image_data_uri = f"data:image/{uploaded_file.type.split('/')[1]};base64,{image_base64}"
@@ -1123,22 +1318,186 @@ def main():
                         })
                         st.rerun()
         
+        # Analysis results
         if st.session_state.image_reviews:
             st.markdown("---")
-            st.markdown("### 📊 Analysis Results")
+            st.markdown("### Analysis Results")
             
             for idx, review in enumerate(st.session_state.image_reviews):
-                with st.expander(f"📋 Review: {review['filename']}", expanded=(idx == 0)):
+                with st.expander(f"📋 {review['filename']}", expanded=(idx == 0)):
                     col1, col2 = st.columns([1, 2])
                     
                     with col1:
                         st.image(review['image'], use_container_width=True)
                     
                     with col2:
-                        st.markdown("**Brand Fluency Analysis:**")
                         st.markdown(review['analysis'])
-                    
-                    st.markdown("---")
+    
+    # TAB 5: Brand Guidelines
+    with tab5:
+        st.markdown("### Brand Guidelines")
+        st.markdown('<p style="color: #94a3b8;">Create, manage, and save your brand standards</p>', unsafe_allow_html=True)
+        
+        # AI Guidelines Builder
+        with st.expander("🤖 AI Guidelines Builder", expanded=False):
+            st.markdown("Let AI create comprehensive brand guidelines for you")
+            
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                brand_name = st.text_input("Brand Name", placeholder="e.g., TechFlow Solutions", key="builder_brand_name")
+                industry = st.text_input("Industry", placeholder="e.g., Technology, Healthcare", key="builder_industry")
+                target_audience = st.text_area("Target Audience", placeholder="Who are your ideal customers?", height=80, key="builder_target_audience")
+            
+            with col2:
+                brand_personality = st.text_area("Brand Personality", placeholder="e.g., Innovative, trustworthy", height=80, key="builder_brand_personality")
+                additional_context = st.text_area("Additional Context", placeholder="Any other relevant information", height=80, key="builder_additional_context")
+            
+            custom_directions = st.text_area(
+                "Custom Directions (Optional)",
+                placeholder="e.g., Focus on warm colors, use casual tone, emphasize sustainability",
+                height=60,
+                key="builder_custom_directions"
+            )
+            
+            if st.button("✨ Generate Guidelines with AI", type="primary", use_container_width=True):
+                if not brand_name or not industry:
+                    st.warning("Please provide at least a brand name and industry.")
+                else:
+                    with st.spinner("Creating brand guidelines..."):
+                        brand_info = {
+                            'brand_name': brand_name,
+                            'industry': industry,
+                            'target_audience': target_audience,
+                            'brand_personality': brand_personality,
+                            'additional_context': additional_context,
+                            'custom_directions': custom_directions
+                        }
+                        
+                        generated = generate_brand_guidelines(client, brand_info)
+                        
+                        if generated:
+                            st.session_state.brand_guidelines = generated
+                            st.success("Guidelines generated! Review and edit below.")
+                            st.rerun()
+        
+        # Manual guidelines editing
+        st.markdown("### Edit Guidelines")
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            brand_colors = st.text_area(
+                "Brand Colors",
+                value=st.session_state.brand_guidelines.get('Brand Colors', ''),
+                placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35",
+                height=100
+            )
+            typography = st.text_area(
+                "Typography",
+                value=st.session_state.brand_guidelines.get('Typography', ''),
+                placeholder="e.g., Headings: Montserrat Bold",
+                height=100
+            )
+            tone_voice = st.text_area(
+                "Tone & Voice",
+                value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
+                placeholder="e.g., Professional yet approachable",
+                height=100
+            )
+        
+        with col2:
+            visual_style = st.text_area(
+                "Visual Style",
+                value=st.session_state.brand_guidelines.get('Visual Style', ''),
+                placeholder="e.g., Minimalist design, clean lines",
+                height=100
+            )
+            logo_usage = st.text_area(
+                "Logo Usage",
+                value=st.session_state.brand_guidelines.get('Logo Usage', ''),
+                placeholder="e.g., Minimum size 40px, clear space required",
+                height=100
+            )
+            other_guidelines = st.text_area(
+                "Other Guidelines",
+                value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
+                placeholder="e.g., Photography style, iconography",
+                height=100
+            )
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            if st.button("💾 Save to Session", use_container_width=True):
+                st.session_state.brand_guidelines = {
+                    'Brand Colors': brand_colors,
+                    'Typography': typography,
+                    'Tone & Voice': tone_voice,
+                    'Visual Style': visual_style,
+                    'Logo Usage': logo_usage,
+                    'Other Guidelines': other_guidelines
+                }
+                st.success("Guidelines saved to session!")
+        
+        with col2:
+            if supabase and st.session_state.get('current_user'):
+                guideline_name = st.text_input("Name for database save", placeholder="e.g., Brand Guidelines 2025", key="save_name")
+                if st.button("💾 Save to Database", type="primary", use_container_width=True):
+                    if not guideline_name:
+                        st.warning("Please enter a name.")
+                    elif not any([brand_colors, typography, tone_voice, visual_style, logo_usage, other_guidelines]):
+                        st.warning("Please fill in at least one guideline field.")
+                    else:
+                        current_guidelines = {
+                            'Brand Colors': brand_colors,
+                            'Typography': typography,
+                            'Tone & Voice': tone_voice,
+                            'Visual Style': visual_style,
+                            'Logo Usage': logo_usage,
+                            'Other Guidelines': other_guidelines
+                        }
+                        if save_brand_guidelines(supabase, guideline_name, current_guidelines):
+                            st.success(f"Saved '{guideline_name}' to database!")
+            elif not st.session_state.get('current_user'):
+                st.info("Sign in to save guidelines to the database.")
+        
+        # Load saved guidelines
+        if supabase and st.session_state.get('current_user'):
+            st.markdown("---")
+            st.markdown("### Saved Guidelines")
+            
+            saved = load_brand_guidelines(supabase)
+            
+            if saved:
+                for item in saved:
+                    with st.container():
+                        col1, col2, col3 = st.columns([3, 1, 1])
+                        
+                        with col1:
+                            st.markdown(f"**{item['name']}**")
+                            if item.get('created_at'):
+                                try:
+                                    date_obj = datetime.fromisoformat(item['created_at'].replace('Z', '+00:00'))
+                                    st.caption(f"Created: {date_obj.strftime('%Y-%m-%d')}")
+                                except:
+                                    pass
+                        
+                        with col2:
+                            if st.button("📥 Load", key=f"load_{item['id']}"):
+                                st.session_state.brand_guidelines = item['guidelines']
+                                st.success(f"Loaded '{item['name']}'")
+                                st.rerun()
+                        
+                        with col3:
+                            if st.button("🗑️", key=f"del_{item['id']}"):
+                                if delete_brand_guidelines(supabase, item['id']):
+                                    st.success("Deleted!")
+                                    st.rerun()
+                        
+                        st.markdown("---")
+            else:
+                st.info("No saved guidelines yet. Create and save some above!")
 
 if __name__ == "__main__":
     main()
