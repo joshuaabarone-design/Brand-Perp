@@ -339,15 +339,14 @@ st.set_page_config(
 st.markdown(AGENTFORGE_STYLE, unsafe_allow_html=True)
 
 @st.cache_resource
-def init_openai():
-    """Initialize OpenAI client for image generation only"""
-    api_key = os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY")
-    base_url = os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL")
+def init_grok():
+    """Initialize Grok/xAI client for image generation using Aurora model"""
+    api_key = os.environ.get("XAI_API_KEY")
     
     if not api_key:
         return None
     
-    return OpenAI(api_key=api_key, base_url=base_url)
+    return OpenAI(api_key=api_key, base_url="https://api.x.ai/v1")
 
 @st.cache_resource
 def init_gemini():
@@ -650,7 +649,7 @@ def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, 
         return f"I encountered an error: {str(e)}. Please try again or contact support if this persists."
 
 def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -> Optional[str]:
-    """Generate a branding image using gpt-image-1 (returns base64)"""
+    """Generate a branding image using Grok Aurora (grok-2-image-1212)"""
     from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
     
     @retry(
@@ -660,17 +659,20 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
     )
     def _make_request():
         response = client.images.generate(
-            model="gpt-image-1",
+            model="grok-2-image-1212",
             prompt=prompt,
-            size=size,
-            quality="high",
             n=1
         )
         
         if response.data and len(response.data) > 0:
-            image_base64 = response.data[0].b64_json
-            if image_base64:
-                return f"data:image/png;base64,{image_base64}"
+            image_data = response.data[0]
+            if hasattr(image_data, 'b64_json') and image_data.b64_json:
+                return f"data:image/jpeg;base64,{image_data.b64_json}"
+            elif hasattr(image_data, 'url') and image_data.url:
+                img_response = requests.get(image_data.url)
+                if img_response.status_code == 200:
+                    img_base64 = base64.b64encode(img_response.content).decode('utf-8')
+                    return f"data:image/jpeg;base64,{img_base64}"
         return None
     
     try:
@@ -1107,7 +1109,7 @@ def render_sidebar(supabase, agent):
 
 def main():
     gemini_client = init_gemini()
-    openai_client = init_openai()
+    grok_client = init_grok()
     supabase = init_supabase()
     
     if not gemini_client:
@@ -1224,7 +1226,7 @@ def main():
                 
                 with st.chat_message("assistant"):
                     with st.spinner("Creating your visual..."):
-                        image_data = generate_brand_image(openai_client, prompt, "1024x1024")
+                        image_data = generate_brand_image(grok_client, prompt, "1024x1024")
                         
                         if image_data:
                             st.markdown("Here's your generated image:")
@@ -1413,11 +1415,11 @@ def main():
         if st.button("✨ Generate Image", type="primary", use_container_width=True):
             if not image_prompt:
                 st.warning("Please describe the image you want to create.")
-            elif not openai_client:
-                st.warning("Image generation requires OpenAI API key. Please configure it in Secrets.")
+            elif not grok_client:
+                st.warning("Image generation requires xAI API key. Please add XAI_API_KEY in Secrets.")
             else:
                 with st.spinner("Creating your visual..."):
-                    image_data = generate_brand_image(openai_client, image_prompt, image_size)
+                    image_data = generate_brand_image(grok_client, image_prompt, image_size)
                     
                     if image_data:
                         if 'generated_images' not in st.session_state:
@@ -1450,11 +1452,13 @@ def main():
                             else:
                                 image_bytes = base64.b64decode(image_data_str)
                             
+                            mime_type = "image/jpeg" if "jpeg" in img_data['data'] else "image/png"
+                            file_ext = "jpg" if "jpeg" in img_data['data'] else "png"
                             st.download_button(
                                 label="⬇️ Download Image",
                                 data=image_bytes,
-                                file_name=f"brand_image_{idx+1}.png",
-                                mime="image/png",
+                                file_name=f"brand_image_{idx+1}.{file_ext}",
+                                mime=mime_type,
                                 use_container_width=True,
                                 key=f"download_img_{idx}"
                             )
