@@ -268,6 +268,72 @@ AGENTFORGE_STYLE = """
         50% { opacity: 0.5; }
     }
     
+    /* Global text colors for visibility */
+    .stApp, .stApp p, .stApp span, .stApp div, .stApp label {
+        color: #f1f5f9;
+    }
+    
+    .stMarkdown, .stMarkdown p, .stMarkdown span, .stMarkdown li {
+        color: #f1f5f9;
+    }
+    
+    .stChatMessage p, .stChatMessage span, .stChatMessage li {
+        color: #f1f5f9;
+    }
+    
+    /* Labels and captions */
+    .stTextInput label, .stTextArea label, .stSelectbox label, .stFileUploader label {
+        color: #e2e8f0 !important;
+    }
+    
+    .stCaption, [data-testid="stCaptionContainer"] {
+        color: #94a3b8 !important;
+    }
+    
+    /* Expander content */
+    .streamlit-expanderContent, .streamlit-expanderContent p {
+        color: #f1f5f9;
+    }
+    
+    /* Form elements */
+    .stForm label, .stRadio label, .stCheckbox label {
+        color: #e2e8f0 !important;
+    }
+    
+    /* Headers */
+    h1, h2, h3, h4, h5, h6 {
+        color: #f1f5f9 !important;
+    }
+    
+    /* Links */
+    a {
+        color: #818cf8;
+    }
+    
+    a:hover {
+        color: #a5b4fc;
+    }
+    
+    /* Lists */
+    ul, ol, li {
+        color: #f1f5f9;
+    }
+    
+    /* Strong and emphasis */
+    strong, b {
+        color: #f1f5f9;
+    }
+    
+    em, i {
+        color: #e2e8f0;
+    }
+    
+    /* Code blocks */
+    code {
+        color: #a5b4fc;
+        background: rgba(99, 102, 241, 0.1);
+    }
+    
     /* Hide default Streamlit elements */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
