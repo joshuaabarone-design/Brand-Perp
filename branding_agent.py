@@ -690,8 +690,8 @@ def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, 
         print(f"Error in chat_with_agent: {error_details}")
         return f"I encountered an error: {str(e)}. Please try again or contact support if this persists."
 
-def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -> Optional[str]:
-    """Generate a branding image using Grok Aurora (grok-2-image-1212)"""
+def generate_brand_image(client, prompt: str, size: str = "1024x1024") -> Optional[str]:
+    """Generate a branding image using Gemini (gemini-2.5-flash-image)"""
     from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
     
     @retry(
@@ -700,21 +700,31 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
         retry=retry_if_exception_type(Exception)
     )
     def _make_request():
-        response = client.images.generate(
-            model="grok-2-image-1212",
-            prompt=prompt,
-            n=1
+        response = client.models.generate_content(
+            model="gemini-2.5-flash-image",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["TEXT", "IMAGE"]
+            )
         )
         
-        if response.data and len(response.data) > 0:
-            image_data = response.data[0]
-            if hasattr(image_data, 'b64_json') and image_data.b64_json:
-                return f"data:image/jpeg;base64,{image_data.b64_json}"
-            elif hasattr(image_data, 'url') and image_data.url:
-                img_response = requests.get(image_data.url)
-                if img_response.status_code == 200:
-                    img_base64 = base64.b64encode(img_response.content).decode('utf-8')
-                    return f"data:image/jpeg;base64,{img_base64}"
+        if not response.candidates:
+            return None
+        
+        candidate = response.candidates[0]
+        if not candidate.content or not candidate.content.parts:
+            return None
+        
+        for part in candidate.content.parts:
+            if hasattr(part, 'inline_data') and part.inline_data:
+                mime_type = part.inline_data.mime_type or "image/png"
+                image_data = part.inline_data.data
+                if isinstance(image_data, bytes):
+                    image_data_str = base64.b64encode(image_data).decode('utf-8')
+                else:
+                    image_data_str = str(image_data)
+                return f"data:{mime_type};base64,{image_data_str}"
+        
         return None
     
     try:
@@ -1458,11 +1468,9 @@ def main():
         if st.button("✨ Generate Image", type="primary", use_container_width=True):
             if not image_prompt:
                 st.warning("Please describe the image you want to create.")
-            elif not grok_client:
-                st.warning("Image generation requires xAI API key. Please add XAI_API_KEY in Secrets.")
             else:
-                with st.spinner("Creating your visual..."):
-                    image_data = generate_brand_image(grok_client, image_prompt, image_size)
+                with st.spinner("Creating your visual with Gemini..."):
+                    image_data = generate_brand_image(gemini_client, image_prompt, image_size)
                     
                     if image_data:
                         if 'generated_images' not in st.session_state:
