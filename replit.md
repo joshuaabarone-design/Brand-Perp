@@ -3,52 +3,28 @@
 ## Overview
 This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (gemini-2.5-flash) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
-## Recent Changes (Nov 26, 2025)
-**AI Model Switch - Gemini AI + Grok Aurora**:
-- Switched from ChatGPT (GPT-4o) to Google Gemini (gemini-2.5-flash) for:
-  - Chat consultation
-  - Brand fluency analysis (vision)
-  - Brand guidelines generation
-- Switched from OpenAI gpt-image-1 to Grok Aurora (grok-2-image-1212) for image generation
-- Uses Replit AI Integrations for Gemini - no API key required, billed to Replit credits
-- Requires XAI_API_KEY for Grok image generation
+## Recent Changes (Dec 2, 2025)
+**Complete Workflow Redesign - Brand Evolution Focus**:
+- Redesigned app for focused brand evolution workflow:
+  1. **Brand Setup** → Enter brand info, upload visual assets
+  2. **Analyze** → AI analyzes brand and auto-generates guidelines  
+  3. **Guidelines** → View/edit auto-generated guidelines
+  4. **Evolve** → Chat to morph and improve brand with AI suggestions
 
-**Export & Download Features**:
-- **Image Downloads**: Download generated images as JPEG files from the Create tab
-- **Guidelines Export**: Export brand guidelines as Markdown (.md) or Text (.txt) files
-- **Image Gallery Management**: Remove unwanted images from gallery
-- **Research Context Indicator**: Visual indicator in Consult tab when brand research is active
+**Key Features**:
+- **Brand Profile System**: Store brand name, industry, description, target audience, website
+- **Image Upload & Analysis**: Upload logos and materials for Grok Vision analysis
+- **Auto-Generated Guidelines**: Analysis automatically creates initial brand guidelines
+- **Brand Evolution Chat**: Dedicated chat for refining brand with quick actions (Modernize, Fresh Colors, Friendlier Tone, Suggest Improvements)
+- **Apply Suggestions**: One-click to apply evolution suggestions to guidelines
+- **Guidelines Export**: Export as Markdown or Text files
+- **Database Persistence**: Save guidelines to Supabase
 
-**UI Redesign - AgentForge Style**:
-- **Modern Dark Theme**: Complete UI overhaul with indigo/purple gradient accents
-  - Custom CSS injection via AGENTFORGE_STYLE constant
-  - Card-based layouts with hover effects and animations
-  - Gradient backgrounds and modern typography
-  - Status indicators with animated pulse effects
-  - Custom scrollbars and refined input styling
-
-**New Features**:
-- **Brand Research Tab**: Gemini-powered brand research and analysis
-  - Three research types: General Overview, Social Media Focus, Visual Identity
-  - Research context can be used in consultation
-  - Uses existing Gemini integration (no additional API key needed)
-
-**Tab Restructure** (5 tabs):
-1. **Consult**: Chat with AI branding agent (shows research context when active)
-2. **Research**: Brand research using Gemini AI
-3. **Create**: Image generation with download and gallery management
-4. **Analyze**: Brand fluency analysis with vision
-5. **Guidelines**: Brand guidelines builder with export options
-
-**Rebranding**:
-- Changed from "Market Branding Agent" to "Brand Forge AI"
-- New icon (🔮) and modern branding
-- Updated default agent name to "Brand Forge AI"
-
-**Previous Changes**:
-- Replit Auth Integration (replaced Supabase Auth)
+**Previous Changes (Nov 26, 2025)**:
+- AI Model Switch: Gemini (chat/guidelines) + Grok (vision/image generation)
+- Modern AgentForge-style dark theme UI
+- Replit Auth Integration
 - Auto-load custom agents from database
-- Multi-tenant isolation with user_id filtering
 
 ## Application Structure
 - **branding_agent.py**: Main Brand Forge AI application (deployment entry point)
@@ -93,14 +69,17 @@ UI preference: Modern AgentForge-style design with dark theme.
 
 ### Technical Implementations
 - **Brand Forge AI**:
-    - **Chat Consultation**: Gemini 2.5 Flash with conversation context for branding advice
-    - **Brand Research**: Gemini AI for brand research and analysis
-      - Three research types: general, social, visual identity
-      - Research context integrated into consultation with visual indicator
-    - **Image Generation**: Grok Aurora (grok-2-image-1212) for visual assets
-      - Download as JPEG with base64 decoding
-      - Gallery management (view/remove)
-    - **Brand Fluency Review**: Grok Vision (grok-2-vision-1212) for image analysis against guidelines
+    - **Brand Setup**: Collect brand profile (name, industry, description, target audience, website)
+    - **Image Upload**: Store uploaded brand assets for analysis
+    - **Brand Analysis**: 
+      - Grok Vision for visual asset analysis (colors, typography, style)
+      - Gemini for comprehensive brand profile generation
+      - Auto-generates initial brand guidelines from analysis
+    - **Guidelines Management**: View, edit, export, and regenerate guidelines
+    - **Brand Evolution Chat**: 
+      - Dedicated chat for brand morphing and refinement
+      - Quick action buttons for common evolution requests
+      - Apply evolution suggestions directly to guidelines
     - **AI Brand Guideline Builder**: Gemini 2.5 Flash generates guidelines with JSON output
     - **Guidelines Export**: Export as Markdown or plain text files
     - **Authentication**: Replit Auth via st.context.headers

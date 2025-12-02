@@ -1204,6 +1204,16 @@ def main():
     if 'research_results' not in st.session_state:
         st.session_state.research_results = {}
     
+    # NEW: Brand profile for evolution workflow
+    if 'brand_profile' not in st.session_state:
+        st.session_state.brand_profile = {}
+    
+    if 'brand_analysis' not in st.session_state:
+        st.session_state.brand_analysis = ""
+    
+    if 'uploaded_brand_images' not in st.session_state:
+        st.session_state.uploaded_brand_images = []
+    
     agent = st.session_state.agent
     
     # Render sidebar
@@ -1211,112 +1221,515 @@ def main():
     
     # Main header
     st.markdown('<h1 class="main-header">Brand Forge AI</h1>', unsafe_allow_html=True)
-    st.markdown('<p class="sub-header">Your AI-powered brand strategy and visual identity platform</p>', unsafe_allow_html=True)
+    st.markdown('<p class="sub-header">Analyze your brand → Generate guidelines → Evolve with AI</p>', unsafe_allow_html=True)
     
-    # Input schema form if available
-    input_schema = agent.get('input_schema', [])
-    if input_schema:
-        with st.expander("📋 Your Profile", expanded=False):
-            user_inputs = render_dynamic_form(input_schema)
-            if st.button("Save Information", type="primary"):
-                st.session_state.user_context = user_inputs
-                st.success("Information saved!")
+    # Show current brand status
+    if st.session_state.brand_profile.get('brand_name'):
+        brand_name = st.session_state.brand_profile['brand_name']
+        has_analysis = bool(st.session_state.brand_analysis)
+        has_guidelines = any(st.session_state.brand_guidelines.values())
+        
+        st.markdown(f"""
+        <div class="status-badge" style="margin-bottom: 1rem;">
+            <span class="status-dot"></span>
+            Working on: <strong>{brand_name}</strong>
+            {"✅ Analyzed" if has_analysis else "⏳ Needs Analysis"}
+            {"✅ Guidelines" if has_guidelines else ""}
+        </div>
+        """, unsafe_allow_html=True)
     
-    # Main tabs with modern styling
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "💬 Consult", 
-        "🔍 Research", 
-        "🎨 Create", 
-        "📊 Analyze",
-        "📋 Guidelines"
+    # Main tabs - NEW WORKFLOW
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "📝 Brand Setup", 
+        "🔍 Analyze", 
+        "📋 Guidelines",
+        "🔄 Evolve"
     ])
     
-    # TAB 1: Chat Consultation
+    # TAB 1: Brand Setup
     with tab1:
-        st.markdown("### Brand Consultation")
-        st.markdown('<p style="color: #94a3b8;">Get expert advice on branding, marketing, and visual identity</p>', unsafe_allow_html=True)
+        st.markdown("### Brand Setup")
+        st.markdown('<p style="color: #94a3b8;">Enter your brand information and upload visual assets for analysis</p>', unsafe_allow_html=True)
         
-        # Show research context indicator if active
-        if st.session_state.get('research_results') and st.session_state.research_results.get('content'):
-            research_query = st.session_state.get('research_query', 'Unknown brand')
-            st.markdown(f"""
-            <div class="status-badge" style="margin-bottom: 1rem;">
-                <span class="status-dot"></span>
-                Research Active: {research_query}
-            </div>
-            """, unsafe_allow_html=True)
-            col1, col2 = st.columns([3, 1])
-            with col2:
-                if st.button("🗑️ Clear Research", key="clear_research_chat"):
-                    st.session_state.research_results = {}
-                    st.session_state.research_query = ""
+        # Brand info form
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            brand_name = st.text_input(
+                "Brand Name *",
+                value=st.session_state.brand_profile.get('brand_name', ''),
+                placeholder="e.g., Nike, Apple, Your Brand Name",
+                key="setup_brand_name"
+            )
+            
+            industry = st.text_input(
+                "Industry",
+                value=st.session_state.brand_profile.get('industry', ''),
+                placeholder="e.g., Technology, Fashion, Healthcare",
+                key="setup_industry"
+            )
+            
+            website = st.text_input(
+                "Website URL (optional)",
+                value=st.session_state.brand_profile.get('website', ''),
+                placeholder="e.g., https://yourbrand.com",
+                key="setup_website"
+            )
+        
+        with col2:
+            brand_description = st.text_area(
+                "Brand Description",
+                value=st.session_state.brand_profile.get('description', ''),
+                placeholder="Describe your brand, its mission, values, and what makes it unique...",
+                height=120,
+                key="setup_description"
+            )
+            
+            target_audience = st.text_input(
+                "Target Audience",
+                value=st.session_state.brand_profile.get('target_audience', ''),
+                placeholder="e.g., Young professionals, Parents, Tech enthusiasts",
+                key="setup_target_audience"
+            )
+        
+        st.markdown("---")
+        st.markdown("### Upload Brand Assets")
+        st.markdown('<p style="color: #94a3b8;">Upload your logo, brand images, or any visual materials for analysis</p>', unsafe_allow_html=True)
+        
+        uploaded_files = st.file_uploader(
+            "Upload images (logo, marketing materials, social posts, etc.)",
+            type=['png', 'jpg', 'jpeg', 'webp'],
+            accept_multiple_files=True,
+            key="brand_assets_uploader"
+        )
+        
+        # Display uploaded images
+        if uploaded_files:
+            st.markdown("**Uploaded Assets:**")
+            cols = st.columns(min(len(uploaded_files), 4))
+            for idx, file in enumerate(uploaded_files):
+                with cols[idx % 4]:
+                    st.image(file, caption=file.name, use_container_width=True)
+        
+        # Display previously stored images
+        if st.session_state.uploaded_brand_images:
+            st.markdown("**Stored Assets:**")
+            cols = st.columns(min(len(st.session_state.uploaded_brand_images), 4))
+            for idx, img_data in enumerate(st.session_state.uploaded_brand_images):
+                with cols[idx % 4]:
+                    st.image(img_data['data'], caption=img_data.get('name', f'Image {idx+1}'), use_container_width=True)
+            
+            if st.button("🗑️ Clear Stored Assets", key="clear_stored_assets"):
+                st.session_state.uploaded_brand_images = []
+                st.rerun()
+        
+        st.markdown("---")
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            if st.button("💾 Save Brand Profile", type="primary", use_container_width=True):
+                if not brand_name:
+                    st.warning("Please enter a brand name.")
+                else:
+                    # Save brand profile
+                    st.session_state.brand_profile = {
+                        'brand_name': brand_name,
+                        'industry': industry,
+                        'website': website,
+                        'description': brand_description,
+                        'target_audience': target_audience
+                    }
+                    
+                    # Store uploaded images
+                    if uploaded_files:
+                        for file in uploaded_files:
+                            image_bytes = file.getvalue()
+                            image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+                            mime_type = file.type or 'image/png'
+                            st.session_state.uploaded_brand_images.append({
+                                'data': f"data:{mime_type};base64,{image_base64}",
+                                'name': file.name
+                            })
+                    
+                    st.success(f"Brand profile saved for '{brand_name}'! Go to the Analyze tab to analyze your brand.")
                     st.rerun()
         
-        # Chat container
-        chat_container = st.container()
+        with col2:
+            if st.button("🔄 Start Fresh", use_container_width=True):
+                st.session_state.brand_profile = {}
+                st.session_state.brand_analysis = ""
+                st.session_state.brand_guidelines = {}
+                st.session_state.uploaded_brand_images = []
+                st.session_state.chat_history = []
+                st.rerun()
+    
+    # TAB 2: Analyze Brand
+    with tab2:
+        st.markdown("### Analyze Brand")
+        st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
         
-        with chat_container:
-            for message in st.session_state.chat_history:
-                with st.chat_message(message["role"]):
-                    if message.get("image"):
-                        st.image(message["image"], use_container_width=True)
-                    st.markdown(message["content"])
+        # Check if brand profile exists
+        if not st.session_state.brand_profile.get('brand_name'):
+            st.warning("Please set up your brand first in the Brand Setup tab.")
+        else:
+            brand_name = st.session_state.brand_profile['brand_name']
+            
+            # Show current brand info
+            st.markdown(f"""
+            <div class="agent-card">
+                <h4 style="color: #f1f5f9; margin: 0 0 0.5rem 0;">🏢 {brand_name}</h4>
+                <p style="color: #94a3b8; margin: 0;">
+                    {st.session_state.brand_profile.get('industry', 'Industry not specified')} • 
+                    {st.session_state.brand_profile.get('target_audience', 'Audience not specified')}
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+            # Show uploaded images
+            if st.session_state.uploaded_brand_images:
+                st.markdown("**Brand Assets to Analyze:**")
+                cols = st.columns(min(len(st.session_state.uploaded_brand_images), 4))
+                for idx, img_data in enumerate(st.session_state.uploaded_brand_images):
+                    with cols[idx % 4]:
+                        st.image(img_data['data'], use_container_width=True)
+            
+            st.markdown("---")
+            
+            # Analysis options
+            analysis_depth = st.selectbox(
+                "Analysis Depth",
+                ["Quick Analysis", "Comprehensive Analysis", "Visual Identity Focus"],
+                key="analysis_depth"
+            )
+            
+            if st.button("🔍 Analyze Brand & Generate Guidelines", type="primary", use_container_width=True):
+                with st.spinner(f"Analyzing {brand_name}..."):
+                    # Build context for analysis
+                    profile = st.session_state.brand_profile
+                    
+                    # If we have images and grok_client, analyze them first
+                    visual_analysis = ""
+                    if st.session_state.uploaded_brand_images and grok_client:
+                        st.info("Analyzing visual assets with Grok Vision...")
+                        for img_data in st.session_state.uploaded_brand_images[:3]:  # Limit to 3 images
+                            try:
+                                img_analysis = analyze_image_with_guidelines(
+                                    grok_client,
+                                    img_data['data'],
+                                    {'context': 'Analyze this brand asset for colors, typography, style, and brand personality.'}
+                                )
+                                visual_analysis += f"\n\n**{img_data.get('name', 'Image')} Analysis:**\n{img_analysis}"
+                            except Exception as e:
+                                print(f"Error analyzing image: {e}")
+                    
+                    # Build comprehensive analysis prompt
+                    depth_prompts = {
+                        "Quick Analysis": "Provide a concise brand analysis with key insights.",
+                        "Comprehensive Analysis": "Provide a detailed, comprehensive brand analysis covering all aspects.",
+                        "Visual Identity Focus": "Focus primarily on visual identity, colors, typography, and design elements."
+                    }
+                    
+                    analysis_prompt = f"""
+Analyze this brand and create a comprehensive brand profile:
+
+**Brand Name:** {profile.get('brand_name', '')}
+**Industry:** {profile.get('industry', 'Not specified')}
+**Description:** {profile.get('description', 'Not provided')}
+**Target Audience:** {profile.get('target_audience', 'Not specified')}
+**Website:** {profile.get('website', 'Not provided')}
+
+{f"**Visual Asset Analysis:**{visual_analysis}" if visual_analysis else ""}
+
+{depth_prompts[analysis_depth]}
+
+Please provide:
+1. **Brand Positioning**: Current market position and competitive landscape
+2. **Brand Personality**: Key traits and characteristics
+3. **Visual Identity Assessment**: Colors, typography, imagery style (based on provided assets or description)
+4. **Strengths**: What the brand does well
+5. **Opportunities**: Areas for improvement or evolution
+6. **Recommended Brand Guidelines**: Suggested guidelines for consistency
+
+Be specific and actionable in your recommendations.
+"""
+                    
+                    # Get analysis from Gemini
+                    messages = [{"role": "user", "content": analysis_prompt}]
+                    analysis_result = chat_with_agent(
+                        gemini_client,
+                        agent.get('system_prompt', '') + "\n\nYou are an expert brand strategist. Analyze brands deeply and provide actionable insights.",
+                        messages
+                    )
+                    
+                    st.session_state.brand_analysis = analysis_result
+                    
+                    # Auto-generate initial guidelines
+                    st.info("Generating brand guidelines...")
+                    brand_info = {
+                        'brand_name': profile.get('brand_name', ''),
+                        'industry': profile.get('industry', ''),
+                        'target_audience': profile.get('target_audience', ''),
+                        'brand_personality': profile.get('description', ''),
+                        'additional_context': f"Based on analysis:\n{analysis_result[:1500]}",
+                        'custom_directions': visual_analysis[:500] if visual_analysis else ''
+                    }
+                    
+                    generated_guidelines = generate_brand_guidelines(gemini_client, brand_info)
+                    if generated_guidelines:
+                        st.session_state.brand_guidelines = generated_guidelines
+                    
+                    st.success("Analysis complete! Guidelines generated. Check the Guidelines tab to review and the Evolve tab to refine.")
+                    st.rerun()
+            
+            # Display analysis results
+            if st.session_state.brand_analysis:
+                st.markdown("---")
+                st.markdown("### Brand Analysis Results")
+                st.markdown(st.session_state.brand_analysis)
+                
+                col1, col2 = st.columns(2)
+                with col1:
+                    if st.button("📋 View Guidelines", use_container_width=True):
+                        st.info("Go to the Guidelines tab to view and edit your brand guidelines.")
+                with col2:
+                    if st.button("🔄 Re-analyze", use_container_width=True):
+                        st.session_state.brand_analysis = ""
+                        st.rerun()
+    
+    # TAB 3: Guidelines (View & Edit)
+    with tab3:
+        st.markdown("### Brand Guidelines")
+        st.markdown('<p style="color: #94a3b8;">View and refine your auto-generated brand guidelines</p>', unsafe_allow_html=True)
         
-        # Chat input
-        if prompt := st.chat_input("Ask about branding, marketing, or request visuals..."):
-            user_context = st.session_state.get('user_context', {})
+        if not any(st.session_state.brand_guidelines.values()):
+            st.info("No guidelines yet. Set up your brand in the Brand Setup tab and run the analysis to auto-generate guidelines.")
+        else:
+            # Display current brand context
+            if st.session_state.brand_profile.get('brand_name'):
+                st.markdown(f"**Guidelines for:** {st.session_state.brand_profile['brand_name']}")
             
-            # Check for image generation request
-            image_keywords = ['create', 'generate', 'make', 'design', 'show me', 'visualize',
-                            'logo', 'image', 'graphic', 'visual', 'picture', 'illustration',
-                            'color palette', 'mood board', 'social media post', 'brand aesthetic']
+            # Guidelines editor
+            col1, col2 = st.columns(2)
             
-            prompt_lower = prompt.lower()
-            is_image_request = any(k in prompt_lower for k in image_keywords)
-            is_creation = any(w in prompt_lower for w in ['create', 'generate', 'make', 'design', 'show'])
+            with col1:
+                brand_colors = st.text_area(
+                    "Brand Colors",
+                    value=st.session_state.brand_guidelines.get('Brand Colors', ''),
+                    placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35",
+                    height=120,
+                    key="guidelines_colors"
+                )
+                typography = st.text_area(
+                    "Typography",
+                    value=st.session_state.brand_guidelines.get('Typography', ''),
+                    placeholder="e.g., Headings: Montserrat Bold",
+                    height=120,
+                    key="guidelines_typography"
+                )
+                tone_voice = st.text_area(
+                    "Tone & Voice",
+                    value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
+                    placeholder="e.g., Professional yet approachable",
+                    height=120,
+                    key="guidelines_tone"
+                )
             
-            if is_image_request and is_creation:
-                st.session_state.chat_history.append({"role": "user", "content": prompt})
-                
-                with st.chat_message("user"):
-                    st.markdown(prompt)
-                
-                with st.chat_message("assistant"):
-                    with st.spinner("Creating your visual..."):
-                        image_data = generate_brand_image(grok_client, prompt, "1024x1024")
-                        
-                        if image_data:
-                            st.markdown("Here's your generated image:")
-                            st.image(image_data, use_container_width=True)
-                            
-                            if 'generated_images' not in st.session_state:
-                                st.session_state.generated_images = []
-                            st.session_state.generated_images.insert(0, {
-                                'data': image_data,
-                                'prompt': prompt,
-                                'size': "1024x1024"
-                            })
-                            
-                            response = f"I've created an image based on your request. You can also find it in the Create tab!"
-                            st.markdown(response)
-                            st.session_state.chat_history.append({"role": "assistant", "content": response, "image": image_data})
+            with col2:
+                visual_style = st.text_area(
+                    "Visual Style",
+                    value=st.session_state.brand_guidelines.get('Visual Style', ''),
+                    placeholder="e.g., Minimalist design, clean lines",
+                    height=120,
+                    key="guidelines_visual"
+                )
+                logo_usage = st.text_area(
+                    "Logo Usage",
+                    value=st.session_state.brand_guidelines.get('Logo Usage', ''),
+                    placeholder="e.g., Minimum size 40px, clear space required",
+                    height=120,
+                    key="guidelines_logo"
+                )
+                other_guidelines = st.text_area(
+                    "Other Guidelines",
+                    value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
+                    placeholder="e.g., Photography style, iconography",
+                    height=120,
+                    key="guidelines_other"
+                )
+            
+            st.markdown("---")
+            
+            # Action buttons
+            col1, col2, col3, col4 = st.columns(4)
+            
+            with col1:
+                if st.button("💾 Save Changes", type="primary", use_container_width=True):
+                    st.session_state.brand_guidelines = {
+                        'Brand Colors': brand_colors,
+                        'Typography': typography,
+                        'Tone & Voice': tone_voice,
+                        'Visual Style': visual_style,
+                        'Logo Usage': logo_usage,
+                        'Other Guidelines': other_guidelines
+                    }
+                    st.success("Guidelines saved!")
+            
+            with col2:
+                current_guidelines_for_export = {
+                    'Brand Colors': brand_colors,
+                    'Typography': typography,
+                    'Tone & Voice': tone_voice,
+                    'Visual Style': visual_style,
+                    'Logo Usage': logo_usage,
+                    'Other Guidelines': other_guidelines
+                }
+                export_md = generate_guidelines_export(current_guidelines_for_export, "markdown")
+                st.download_button(
+                    label="📄 Export MD",
+                    data=export_md,
+                    file_name="brand_guidelines.md",
+                    mime="text/markdown",
+                    use_container_width=True
+                )
+            
+            with col3:
+                export_txt = generate_guidelines_export(current_guidelines_for_export, "text")
+                st.download_button(
+                    label="📝 Export TXT",
+                    data=export_txt,
+                    file_name="brand_guidelines.txt",
+                    mime="text/plain",
+                    use_container_width=True
+                )
+            
+            with col4:
+                if st.button("🔄 Regenerate", use_container_width=True):
+                    if st.session_state.brand_profile.get('brand_name'):
+                        with st.spinner("Regenerating guidelines..."):
+                            profile = st.session_state.brand_profile
+                            brand_info = {
+                                'brand_name': profile.get('brand_name', ''),
+                                'industry': profile.get('industry', ''),
+                                'target_audience': profile.get('target_audience', ''),
+                                'brand_personality': profile.get('description', ''),
+                                'additional_context': st.session_state.brand_analysis[:1500] if st.session_state.brand_analysis else '',
+                                'custom_directions': ''
+                            }
+                            generated = generate_brand_guidelines(gemini_client, brand_info)
+                            if generated:
+                                st.session_state.brand_guidelines = generated
+                                st.success("Guidelines regenerated!")
+                                st.rerun()
+                    else:
+                        st.warning("Please set up your brand first.")
+            
+            # Database save
+            if supabase and st.session_state.get('current_user'):
+                st.markdown("---")
+                col1, col2 = st.columns([3, 1])
+                with col1:
+                    guideline_name = st.text_input("Save to database as:", placeholder="e.g., Brand Guidelines v1", key="save_guideline_name")
+                with col2:
+                    if st.button("💾 Save to DB", use_container_width=True):
+                        if guideline_name:
+                            current_guidelines = {
+                                'Brand Colors': brand_colors,
+                                'Typography': typography,
+                                'Tone & Voice': tone_voice,
+                                'Visual Style': visual_style,
+                                'Logo Usage': logo_usage,
+                                'Other Guidelines': other_guidelines
+                            }
+                            if save_brand_guidelines(supabase, guideline_name, current_guidelines):
+                                st.success(f"Saved '{guideline_name}'!")
                         else:
-                            response = "I encountered an issue creating the image. Please try the Create tab for more control."
-                            st.markdown(response)
-                            st.session_state.chat_history.append({"role": "assistant", "content": response})
-            else:
-                # Normal chat
-                messages = []
+                            st.warning("Enter a name first.")
+    
+    # TAB 4: Evolve (Brand Evolution Chat)
+    with tab4:
+        st.markdown("### Evolve Your Brand")
+        st.markdown('<p style="color: #94a3b8;">Chat with AI to morph, refine, and improve your brand identity</p>', unsafe_allow_html=True)
+        
+        # Check if brand is set up
+        if not st.session_state.brand_profile.get('brand_name'):
+            st.warning("Set up your brand first in the Brand Setup tab to start evolving it.")
+        elif not st.session_state.brand_analysis:
+            st.info("Analyze your brand first in the Analyze tab. The AI needs to understand your current brand before suggesting improvements.")
+        else:
+            brand_name = st.session_state.brand_profile['brand_name']
+            
+            # Context summary
+            st.markdown(f"""
+            <div class="agent-card">
+                <h4 style="color: #f1f5f9; margin: 0 0 0.5rem 0;">🔄 Evolving: {brand_name}</h4>
+                <p style="color: #94a3b8; margin: 0; font-size: 0.9rem;">
+                    Ask me to change colors, update typography, shift tone, modernize the style, or suggest improvements!
+                </p>
+            </div>
+            """, unsafe_allow_html=True)
+            
+            # Quick evolution prompts
+            st.markdown("**Quick Actions:**")
+            cols = st.columns(4)
+            quick_prompts = [
+                ("🎨 Modernize", "Make the brand more modern and contemporary while keeping its core identity"),
+                ("🌈 Fresh Colors", "Suggest a refreshed color palette that feels more current and appealing"),
+                ("✍️ Friendlier Tone", "Make the brand voice more friendly and approachable"),
+                ("💡 Suggest Improvements", "What are the top 3 improvements you'd recommend for this brand?")
+            ]
+            
+            for idx, (label, prompt_text) in enumerate(quick_prompts):
+                with cols[idx]:
+                    if st.button(label, key=f"quick_{idx}", use_container_width=True):
+                        st.session_state.evolution_prompt = prompt_text
+                        st.rerun()
+            
+            st.markdown("---")
+            
+            # Chat history display
+            chat_container = st.container()
+            
+            with chat_container:
+                for message in st.session_state.chat_history:
+                    with st.chat_message(message["role"]):
+                        st.markdown(message["content"])
+            
+            # Get evolution prompt from quick action or input
+            default_prompt = st.session_state.get('evolution_prompt', '')
+            if default_prompt:
+                st.session_state.evolution_prompt = ''  # Clear after use
+            
+            # Chat input for evolution
+            if prompt := st.chat_input("Describe how you want to evolve your brand...", key="evolution_chat"):
+                # Build evolution context
+                profile = st.session_state.brand_profile
+                guidelines = st.session_state.brand_guidelines
                 
-                if user_context:
-                    context_str = "User Information:\n" + "\n".join([f"- {k}: {v}" for k, v in user_context.items() if v])
-                    messages.append({"role": "system", "content": context_str})
+                evolution_context = f"""
+You are helping evolve the brand "{profile.get('brand_name', '')}".
+
+**Current Brand Profile:**
+- Industry: {profile.get('industry', 'Not specified')}
+- Target Audience: {profile.get('target_audience', 'Not specified')}
+- Description: {profile.get('description', 'Not provided')}
+
+**Current Brand Analysis:**
+{st.session_state.brand_analysis[:2000]}
+
+**Current Guidelines:**
+- Colors: {guidelines.get('Brand Colors', 'Not set')}
+- Typography: {guidelines.get('Typography', 'Not set')}
+- Tone & Voice: {guidelines.get('Tone & Voice', 'Not set')}
+- Visual Style: {guidelines.get('Visual Style', 'Not set')}
+
+The user wants to evolve/change the brand. Provide specific, actionable suggestions. When suggesting changes, be concrete with colors (hex codes), font names, specific tone adjustments, etc.
+
+If they ask for improvements, provide numbered suggestions with clear before/after recommendations.
+"""
                 
-                # Add research context if available
-                if st.session_state.get('research_results'):
-                    research = st.session_state.research_results
-                    research_context = f"\n\nBrand Research Context:\n{research.get('content', '')[:2000]}"
-                    messages.append({"role": "system", "content": research_context})
+                # Build messages
+                messages = [{"role": "system", "content": evolution_context}]
                 
                 for msg in st.session_state.chat_history:
                     messages.append({"role": msg["role"], "content": msg["content"]})
@@ -1328,449 +1741,57 @@ def main():
                     st.markdown(prompt)
                 
                 with st.chat_message("assistant"):
-                    with st.spinner("Thinking..."):
+                    with st.spinner("Thinking about your brand evolution..."):
                         response = chat_with_agent(
                             gemini_client,
-                            agent.get('system_prompt', ''),
+                            agent.get('system_prompt', '') + "\n\nYou are a brand evolution specialist. Help users refine and improve their brand identity with specific, actionable suggestions.",
                             messages
                         )
                     st.markdown(response)
                 
                 st.session_state.chat_history.append({"role": "assistant", "content": response})
-    
-    # TAB 2: Brand Research
-    with tab2:
-        st.markdown("### Brand Research")
-        st.markdown('<p style="color: #94a3b8;">Research brands and companies using AI-powered analysis</p>', unsafe_allow_html=True)
-        
-        col1, col2 = st.columns([3, 1])
-        
-        with col1:
-            brand_query = st.text_input(
-                "Enter brand or company name",
-                placeholder="e.g., Nike, Apple, Tesla, or any company name",
-                key="brand_research_query"
-            )
-        
-        with col2:
-            research_type = st.selectbox(
-                "Research type",
-                ["General Overview", "Social Media Focus", "Visual Identity"],
-                key="research_type"
-            )
-        
-        type_map = {
-            "General Overview": "general",
-            "Social Media Focus": "social",
-            "Visual Identity": "visual"
-        }
-        
-        if st.button("🔍 Research Brand", type="primary", use_container_width=True):
-            if brand_query:
-                with st.spinner(f"Researching {brand_query} with Gemini..."):
-                    result = search_brand_with_gemini(gemini_client, brand_query, type_map[research_type])
-                    
-                    if result:
-                        st.session_state.research_results = result
-                        st.session_state.research_query = brand_query
-                        st.success(f"Research complete for {brand_query}!")
-                    else:
-                        st.error("Failed to retrieve brand information. Please try again.")
-            else:
-                st.warning("Please enter a brand or company name to research.")
-        
-        # Display research results
-        if st.session_state.get('research_results'):
-            result = st.session_state.research_results
-            query = st.session_state.get('research_query', 'Unknown')
             
-            st.markdown(f"""
-            <div class="research-result">
-                <h3 style="color: #f1f5f9; margin: 0 0 1rem 0;">📊 Research Results: {query}</h3>
-            </div>
-            """, unsafe_allow_html=True)
-            
-            st.markdown(result.get('content', ''))
-            
-            # Sources
-            citations = result.get('citations', [])
-            if citations:
+            # Apply evolution suggestions
+            if st.session_state.chat_history:
                 st.markdown("---")
-                st.markdown("**Sources:**")
-                for idx, cite in enumerate(citations[:5]):
-                    st.markdown(f'<span class="source-badge">{cite}</span>', unsafe_allow_html=True)
-            
-            # Action buttons
-            col1, col2 = st.columns(2)
-            with col1:
-                if st.button("💬 Use in Consultation", use_container_width=True):
-                    st.success("Research context added to your consultation! Go to the Consult tab to discuss.")
-            with col2:
-                if st.button("🗑️ Clear Research", use_container_width=True):
-                    st.session_state.research_results = {}
-                    st.rerun()
-    
-    # TAB 3: Image Generation
-    with tab3:
-        st.markdown("### Create Visual Assets")
-        st.markdown('<p style="color: #94a3b8;">Generate logos, mood boards, and brand visuals with AI</p>', unsafe_allow_html=True)
-        
-        if 'current_image_prompt' not in st.session_state:
-            st.session_state.current_image_prompt = ""
-        
-        col1, col2 = st.columns([3, 1])
-        
-        with col1:
-            image_prompt = st.text_area(
-                "Describe your visual",
-                value=st.session_state.current_image_prompt,
-                placeholder="e.g., A modern minimalist logo for a tech startup with blue and white colors",
-                height=100,
-                key="image_prompt"
-            )
-        
-        with col2:
-            st.markdown("**Size:**")
-            image_size = st.selectbox(
-                "Size",
-                ["1024x1024", "1792x1024", "1024x1792"],
-                index=0,
-                label_visibility="collapsed"
-            )
-        
-        # Quick prompts
-        st.markdown("**Quick Templates:**")
-        cols = st.columns(4)
-        
-        templates = [
-            ("🎯 Logo", "A professional minimalist logo design for a tech company, clean and modern, using blue and silver colors"),
-            ("🎨 Colors", "A sophisticated color palette mood board for a luxury brand with elegant color combinations"),
-            ("📱 Social", "An engaging social media post design with modern typography and vibrant colors"),
-            ("🖼️ Mood", "A cohesive brand mood board with textures, colors, and visual elements for a wellness brand")
-        ]
-        
-        for idx, (label, template_prompt) in enumerate(templates):
-            with cols[idx]:
-                if st.button(label, use_container_width=True):
-                    st.session_state.current_image_prompt = template_prompt
-                    st.rerun()
-        
-        if st.button("✨ Generate Image", type="primary", use_container_width=True):
-            if not image_prompt:
-                st.warning("Please describe the image you want to create.")
-            elif not grok_client:
-                st.warning("Image generation requires xAI API key. Please add XAI_API_KEY in Secrets.")
-            else:
-                with st.spinner("Creating your visual with Grok..."):
-                    image_data = generate_brand_image(grok_client, image_prompt, image_size)
-                    
-                    if image_data:
-                        if 'generated_images' not in st.session_state:
-                            st.session_state.generated_images = []
-                        
-                        st.session_state.generated_images.insert(0, {
-                            'data': image_data,
-                            'prompt': image_prompt,
-                            'size': image_size
-                        })
-                        st.success("Image generated!")
-                        st.rerun()
-        
-        # Generated images gallery
-        if 'generated_images' in st.session_state and st.session_state.generated_images:
-            st.markdown("---")
-            st.markdown("### Generated Images")
-            
-            for idx, img_data in enumerate(st.session_state.generated_images):
-                with st.container():
-                    st.image(img_data['data'], caption=img_data['prompt'][:100] + "...", use_container_width=True)
-                    st.caption(f"Size: {img_data['size']}")
-                    
-                    col1, col2 = st.columns([1, 1])
-                    with col1:
-                        try:
-                            image_data_str = img_data['data']
-                            if image_data_str.startswith('data:'):
-                                image_bytes = base64.b64decode(image_data_str.split(',')[1])
-                            else:
-                                image_bytes = base64.b64decode(image_data_str)
-                            
-                            mime_type = "image/jpeg" if "jpeg" in img_data['data'] else "image/png"
-                            file_ext = "jpg" if "jpeg" in img_data['data'] else "png"
-                            st.download_button(
-                                label="⬇️ Download Image",
-                                data=image_bytes,
-                                file_name=f"brand_image_{idx+1}.{file_ext}",
-                                mime=mime_type,
-                                use_container_width=True,
-                                key=f"download_img_{idx}"
-                            )
-                        except Exception as e:
-                            st.warning("Unable to prepare download")
-                    with col2:
-                        if st.button("🗑️ Remove", key=f"remove_img_{idx}", use_container_width=True):
-                            st.session_state.generated_images.pop(idx)
-                            st.rerun()
-                    st.markdown("---")
-    
-    # TAB 4: Image Analysis
-    with tab4:
-        st.markdown("### Brand Fluency Analysis")
-        st.markdown('<p style="color: #94a3b8;">Upload images to check alignment with your brand guidelines</p>', unsafe_allow_html=True)
-        
-        uploaded_file = st.file_uploader(
-            "Upload an image to analyze",
-            type=['png', 'jpg', 'jpeg', 'webp'],
-            help="Upload a logo, social post, ad, or any brand material"
-        )
-        
-        if uploaded_file:
-            col1, col2 = st.columns([1, 1])
-            
-            with col1:
-                st.markdown("**Uploaded Image:**")
-                st.image(uploaded_file, use_container_width=True)
-            
-            with col2:
-                st.markdown("**Guidelines Applied:**")
-                if any(st.session_state.brand_guidelines.values()):
-                    for key, value in st.session_state.brand_guidelines.items():
-                        if value:
-                            st.markdown(f"**{key}**: {value[:50]}...")
-                else:
-                    st.info("No guidelines set. Set them in the Guidelines tab for better analysis.")
+                col1, col2 = st.columns(2)
                 
-                if st.button("🔍 Analyze Brand Fluency", type="primary", use_container_width=True):
-                    if not grok_client:
-                        st.warning("Vision analysis requires xAI API key. Please add XAI_API_KEY in Secrets.")
-                    else:
-                        with st.spinner("Analyzing with Grok Vision..."):
-                            image_bytes = uploaded_file.getvalue()
-                            image_base64 = base64.b64encode(image_bytes).decode('utf-8')
-                            image_data_uri = f"data:image/{uploaded_file.type.split('/')[1]};base64,{image_base64}"
+                with col1:
+                    if st.button("✨ Apply Suggestions to Guidelines", use_container_width=True):
+                        with st.spinner("Updating guidelines based on conversation..."):
+                            # Build prompt to update guidelines
+                            update_prompt = f"""
+Based on our conversation about evolving the brand "{st.session_state.brand_profile.get('brand_name', '')}", 
+please provide updated brand guidelines that incorporate the discussed changes.
+
+Current guidelines:
+{json.dumps(st.session_state.brand_guidelines, indent=2)}
+
+Recent evolution discussion:
+{chr(10).join([f"{m['role']}: {m['content'][:500]}" for m in st.session_state.chat_history[-6:]])}
+
+Provide the updated guidelines in the same format as the current guidelines, incorporating the evolution suggestions we discussed.
+"""
+                            profile = st.session_state.brand_profile
+                            brand_info = {
+                                'brand_name': profile.get('brand_name', ''),
+                                'industry': profile.get('industry', ''),
+                                'target_audience': profile.get('target_audience', ''),
+                                'brand_personality': profile.get('description', ''),
+                                'additional_context': update_prompt,
+                                'custom_directions': 'Incorporate the evolution suggestions from the conversation'
+                            }
                             
-                            analysis = analyze_image_with_guidelines(
-                                grok_client,
-                                image_data_uri,
-                                st.session_state.brand_guidelines
-                            )
-                        
-                        st.session_state.image_reviews.insert(0, {
-                            'image': image_data_uri,
-                            'filename': uploaded_file.name,
-                            'analysis': analysis,
-                            'guidelines': dict(st.session_state.brand_guidelines)
-                        })
-                        st.rerun()
-        
-        # Analysis results
-        if st.session_state.image_reviews:
-            st.markdown("---")
-            st.markdown("### Analysis Results")
-            
-            for idx, review in enumerate(st.session_state.image_reviews):
-                with st.expander(f"📋 {review['filename']}", expanded=(idx == 0)):
-                    col1, col2 = st.columns([1, 2])
-                    
-                    with col1:
-                        st.image(review['image'], use_container_width=True)
-                    
-                    with col2:
-                        st.markdown(review['analysis'])
-    
-    # TAB 5: Brand Guidelines
-    with tab5:
-        st.markdown("### Brand Guidelines")
-        st.markdown('<p style="color: #94a3b8;">Create, manage, and save your brand standards</p>', unsafe_allow_html=True)
-        
-        # AI Guidelines Builder
-        with st.expander("🤖 AI Guidelines Builder", expanded=False):
-            st.markdown("Let AI create comprehensive brand guidelines for you")
-            
-            col1, col2 = st.columns(2)
-            
-            with col1:
-                brand_name = st.text_input("Brand Name", placeholder="e.g., TechFlow Solutions", key="builder_brand_name")
-                industry = st.text_input("Industry", placeholder="e.g., Technology, Healthcare", key="builder_industry")
-                target_audience = st.text_area("Target Audience", placeholder="Who are your ideal customers?", height=80, key="builder_target_audience")
-            
-            with col2:
-                brand_personality = st.text_area("Brand Personality", placeholder="e.g., Innovative, trustworthy", height=80, key="builder_brand_personality")
-                additional_context = st.text_area("Additional Context", placeholder="Any other relevant information", height=80, key="builder_additional_context")
-            
-            custom_directions = st.text_area(
-                "Custom Directions (Optional)",
-                placeholder="e.g., Focus on warm colors, use casual tone, emphasize sustainability",
-                height=60,
-                key="builder_custom_directions"
-            )
-            
-            if st.button("✨ Generate Guidelines with AI", type="primary", use_container_width=True):
-                if not brand_name or not industry:
-                    st.warning("Please provide at least a brand name and industry.")
-                else:
-                    with st.spinner("Creating brand guidelines..."):
-                        brand_info = {
-                            'brand_name': brand_name,
-                            'industry': industry,
-                            'target_audience': target_audience,
-                            'brand_personality': brand_personality,
-                            'additional_context': additional_context,
-                            'custom_directions': custom_directions
-                        }
-                        
-                        generated = generate_brand_guidelines(gemini_client, brand_info)
-                        
-                        if generated:
-                            st.session_state.brand_guidelines = generated
-                            st.success("Guidelines generated! Review and edit below.")
-                            st.rerun()
-        
-        # Manual guidelines editing
-        st.markdown("### Edit Guidelines")
-        
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            brand_colors = st.text_area(
-                "Brand Colors",
-                value=st.session_state.brand_guidelines.get('Brand Colors', ''),
-                placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35",
-                height=100
-            )
-            typography = st.text_area(
-                "Typography",
-                value=st.session_state.brand_guidelines.get('Typography', ''),
-                placeholder="e.g., Headings: Montserrat Bold",
-                height=100
-            )
-            tone_voice = st.text_area(
-                "Tone & Voice",
-                value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
-                placeholder="e.g., Professional yet approachable",
-                height=100
-            )
-        
-        with col2:
-            visual_style = st.text_area(
-                "Visual Style",
-                value=st.session_state.brand_guidelines.get('Visual Style', ''),
-                placeholder="e.g., Minimalist design, clean lines",
-                height=100
-            )
-            logo_usage = st.text_area(
-                "Logo Usage",
-                value=st.session_state.brand_guidelines.get('Logo Usage', ''),
-                placeholder="e.g., Minimum size 40px, clear space required",
-                height=100
-            )
-            other_guidelines = st.text_area(
-                "Other Guidelines",
-                value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
-                placeholder="e.g., Photography style, iconography",
-                height=100
-            )
-        
-        col1, col2, col3 = st.columns(3)
-        
-        with col1:
-            if st.button("💾 Save to Session", use_container_width=True):
-                st.session_state.brand_guidelines = {
-                    'Brand Colors': brand_colors,
-                    'Typography': typography,
-                    'Tone & Voice': tone_voice,
-                    'Visual Style': visual_style,
-                    'Logo Usage': logo_usage,
-                    'Other Guidelines': other_guidelines
-                }
-                st.success("Guidelines saved to session!")
-        
-        with col2:
-            current_guidelines_for_export = {
-                'Brand Colors': brand_colors,
-                'Typography': typography,
-                'Tone & Voice': tone_voice,
-                'Visual Style': visual_style,
-                'Logo Usage': logo_usage,
-                'Other Guidelines': other_guidelines
-            }
-            export_md = generate_guidelines_export(current_guidelines_for_export, "markdown")
-            st.download_button(
-                label="📄 Export as Markdown",
-                data=export_md,
-                file_name="brand_guidelines.md",
-                mime="text/markdown",
-                use_container_width=True
-            )
-        
-        with col3:
-            export_txt = generate_guidelines_export(current_guidelines_for_export, "text")
-            st.download_button(
-                label="📝 Export as Text",
-                data=export_txt,
-                file_name="brand_guidelines.txt",
-                mime="text/plain",
-                use_container_width=True
-            )
-        
-        # Database save section
-        if supabase and st.session_state.get('current_user'):
-            guideline_name = st.text_input("Name for database save", placeholder="e.g., Brand Guidelines 2025", key="save_name")
-            if st.button("💾 Save to Database", type="primary", use_container_width=True):
-                if not guideline_name:
-                    st.warning("Please enter a name.")
-                elif not any([brand_colors, typography, tone_voice, visual_style, logo_usage, other_guidelines]):
-                    st.warning("Please fill in at least one guideline field.")
-                else:
-                    current_guidelines = {
-                        'Brand Colors': brand_colors,
-                        'Typography': typography,
-                        'Tone & Voice': tone_voice,
-                        'Visual Style': visual_style,
-                        'Logo Usage': logo_usage,
-                        'Other Guidelines': other_guidelines
-                    }
-                    if save_brand_guidelines(supabase, guideline_name, current_guidelines):
-                        st.success(f"Saved '{guideline_name}' to database!")
-        elif not st.session_state.get('current_user'):
-            st.info("Sign in to save guidelines to the database.")
-        
-        # Load saved guidelines
-        if supabase and st.session_state.get('current_user'):
-            st.markdown("---")
-            st.markdown("### Saved Guidelines")
-            
-            saved = load_brand_guidelines(supabase)
-            
-            if saved:
-                for item in saved:
-                    with st.container():
-                        col1, col2, col3 = st.columns([3, 1, 1])
-                        
-                        with col1:
-                            st.markdown(f"**{item['name']}**")
-                            if item.get('created_at'):
-                                try:
-                                    date_obj = datetime.fromisoformat(item['created_at'].replace('Z', '+00:00'))
-                                    st.caption(f"Created: {date_obj.strftime('%Y-%m-%d')}")
-                                except:
-                                    pass
-                        
-                        with col2:
-                            if st.button("📥 Load", key=f"load_{item['id']}"):
-                                st.session_state.brand_guidelines = item['guidelines']
-                                st.success(f"Loaded '{item['name']}'")
+                            updated = generate_brand_guidelines(gemini_client, brand_info)
+                            if updated:
+                                st.session_state.brand_guidelines = updated
+                                st.success("Guidelines updated! Check the Guidelines tab to review.")
                                 st.rerun()
-                        
-                        with col3:
-                            if st.button("🗑️", key=f"del_{item['id']}"):
-                                if delete_brand_guidelines(supabase, item['id']):
-                                    st.success("Deleted!")
-                                    st.rerun()
-                        
-                        st.markdown("---")
-            else:
-                st.info("No saved guidelines yet. Create and save some above!")
+                
+                with col2:
+                    if st.button("🗑️ Clear Conversation", use_container_width=True):
+                        st.session_state.chat_history = []
+                        st.rerun()
 
 if __name__ == "__main__":
     main()
