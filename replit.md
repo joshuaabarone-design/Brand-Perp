@@ -88,7 +88,7 @@ UI preference: Modern AgentForge-style design with dark theme.
 ### AI Model Configuration
 - **Chat/Guidelines**: Gemini 2.5 Flash (via Replit AI Integrations)
 - **Vision Analysis**: Grok Vision (grok-2-vision-1212) via xAI API
-- **Image Generation**: Gemini 2.5 Flash Image (via Replit AI Integrations)
+- **Image Generation**: Grok Aurora (grok-2-image-1212) via xAI API
 - **Brand Research**: Gemini 2.5 Flash (AI-powered analysis)
 
 ### Technical Implementations
@@ -97,8 +97,8 @@ UI preference: Modern AgentForge-style design with dark theme.
     - **Brand Research**: Gemini AI for brand research and analysis
       - Three research types: general, social, visual identity
       - Research context integrated into consultation with visual indicator
-    - **Image Generation**: Gemini 2.5 Flash Image for visual assets
-      - Download as PNG/JPEG with base64 decoding
+    - **Image Generation**: Grok Aurora (grok-2-image-1212) for visual assets
+      - Download as JPEG with base64 decoding
       - Gallery management (view/remove)
     - **Brand Fluency Review**: Grok Vision (grok-2-vision-1212) for image analysis against guidelines
     - **AI Brand Guideline Builder**: Gemini 2.5 Flash generates guidelines with JSON output
@@ -115,8 +115,8 @@ UI preference: Modern AgentForge-style design with dark theme.
 ## External Dependencies
 
 ### Third-Party Services
-- **Google Gemini AI**: Chat, brand research, image generation, and guidelines generation (via Replit AI Integrations)
-- **xAI Grok API**: Vision analysis (grok-2-vision-1212)
+- **Google Gemini AI**: Chat, brand research, and guidelines generation (via Replit AI Integrations)
+- **xAI Grok API**: Vision analysis and image generation (grok-2-vision-1212, grok-2-image-1212)
 - **Replit Auth**: User authentication via HTTP headers
 - **Supabase**: Data storage for guidelines and agents
 
