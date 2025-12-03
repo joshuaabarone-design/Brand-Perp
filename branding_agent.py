@@ -1397,22 +1397,35 @@ def main():
             st.markdown("---")
             
             # Analysis options
-            analysis_depth = st.selectbox(
-                "Analysis Depth",
-                ["Quick Analysis", "Comprehensive Analysis", "Visual Identity Focus"],
-                key="analysis_depth"
-            )
+            col1, col2 = st.columns(2)
+            with col1:
+                analysis_depth = st.selectbox(
+                    "Analysis Depth",
+                    ["Quick Analysis", "Comprehensive Analysis", "Visual Identity Focus"],
+                    key="analysis_depth"
+                )
+            with col2:
+                num_images = len(st.session_state.uploaded_brand_images)
+                if num_images > 0:
+                    max_images = min(num_images, 15)
+                    images_to_analyze = st.slider(
+                        "Images to Analyze",
+                        min_value=1,
+                        max_value=max_images,
+                        value=min(max_images, 10),
+                        help="More images = more thorough analysis but takes longer"
+                    )
+                else:
+                    images_to_analyze = 0
             
             if st.button("🔍 Analyze Brand & Generate Guidelines", type="primary", use_container_width=True):
                 with st.spinner(f"Analyzing {brand_name}..."):
-                    # Build context for analysis
                     profile = st.session_state.brand_profile
                     
-                    # If we have images and grok_client, analyze them first
                     visual_analysis = ""
                     if st.session_state.uploaded_brand_images and grok_client:
-                        st.info("Analyzing visual assets with Grok Vision...")
-                        for img_data in st.session_state.uploaded_brand_images[:3]:  # Limit to 3 images
+                        st.info(f"Analyzing {images_to_analyze} visual assets with Grok Vision...")
+                        for img_data in st.session_state.uploaded_brand_images[:images_to_analyze]:
                             try:
                                 img_analysis = analyze_image_with_guidelines(
                                     grok_client,
