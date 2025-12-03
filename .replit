@@ -83,10 +83,6 @@ externalPort = 3001
 localPort = 43063
 externalPort = 6800
 
-[[ports]]
-localPort = 45719
-externalPort = 8008
-
 [userenv]
 
 [userenv.shared]

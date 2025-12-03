@@ -552,63 +552,24 @@ def init_object_storage():
         return None
     
     try:
-        # Use AgentForge's shared bucket
         bucket_id = os.environ.get("AGENTFORGE_BUCKET_ID", "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336")
-        client = ObjectStorageClient(bucket_id=bucket_id)
-        print(f"Connected to AgentForge Object Storage bucket")
+        service_token = os.environ.get("AGENTFORGE_STORAGE_TOKEN")
+        
+        if service_token:
+            client = ObjectStorageClient(bucket_id=bucket_id, service_token=service_token)
+            print(f"Connected to AgentForge Object Storage with service token")
+        else:
+            client = ObjectStorageClient(bucket_id=bucket_id)
+            print(f"Connected to AgentForge Object Storage (no token - may have limited access)")
         return client
     except Exception as e:
         print(f"Object Storage initialization failed: {e}")
         return None
 
 def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
-    """Fetch agent configuration from AgentForge via direct GCS URL, Object Storage, or HTTP API"""
+    """Fetch agent configuration from AgentForge via Object Storage or HTTP API"""
     
-    # AgentForge bucket ID for direct GCS access
-    bucket_id = os.environ.get("AGENTFORGE_BUCKET_ID", "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336")
-    
-    # Try direct GCS URL first (most reliable method)
-    gcs_paths = [
-        f"https://storage.googleapis.com/{bucket_id}/public/agents/agent_{agent_id}.json",
-        f"https://storage.googleapis.com/{bucket_id}/agents/agent_{agent_id}.json",
-        f"https://storage.googleapis.com/{bucket_id}/public/agent_{agent_id}.json",
-        f"https://storage.googleapis.com/{bucket_id}/agent_{agent_id}.json"
-    ]
-    
-    for gcs_url in gcs_paths:
-        try:
-            response = requests.get(gcs_url, timeout=10)
-            if response.status_code == 200:
-                agent_data = response.json()
-                
-                # Build system prompt from agent data
-                system_prompt = agent_data.get('description', '')
-                
-                # Add capabilities to system prompt
-                capabilities = agent_data.get('capabilities', [])
-                if capabilities:
-                    system_prompt += "\n\n## Your Capabilities:\n"
-                    for cap in capabilities:
-                        system_prompt += f"- {cap}\n"
-                
-                print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from GCS: {gcs_url}")
-                
-                return {
-                    'id': agent_id,
-                    'name': agent_data.get('name', 'NeuroSemiotic Brand Architect'),
-                    'document_name': 'AgentForge',
-                    'system_prompt': system_prompt,
-                    'role': agent_data.get('role', ''),
-                    'capabilities': capabilities,
-                    'input_schema': [],
-                    'source': 'agentforge'
-                }
-        except Exception as e:
-            continue
-    
-    print(f"Agent not found via GCS. Tried paths: {gcs_paths}")
-    
-    # Fallback to Object Storage client
+    # Try Object Storage client first (requires AGENTFORGE_STORAGE_TOKEN for cross-app access)
     if storage_client:
         try:
             possible_paths = [
@@ -773,7 +734,7 @@ Provide specific, visual details about the brand's identity."""
         print(f"Gemini research error: {str(e)}")
         return None
 
-def generate_guidelines_export(guidelines: Dict[str, str], format_type: str = "markdown") -> str:
+def generate_guidelines_export(guidelines: Dict[str, Any], format_type: str = "markdown") -> str:
     """Generate exportable brand guidelines content"""
     timestamp = datetime.now().strftime("%Y-%m-%d")
     
@@ -1120,7 +1081,7 @@ Provide detailed content for each category."""
         st.error(f"Failed to generate guidelines: {str(e)}")
         return {}
 
-def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
+def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, Any], brand_info: Dict[str, Any] = None) -> bool:
     """Save brand guidelines to PostgreSQL"""
     try:
         current_user = st.session_state.get('current_user')
