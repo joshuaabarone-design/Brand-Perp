@@ -384,6 +384,85 @@ def get_replit_user() -> Optional[Dict[str, str]]:
     
     return None
 
+def save_user_to_db(engine, user_data: Dict) -> bool:
+    """Save or update user in the database when they sign in"""
+    if not engine or not user_data:
+        return False
+    
+    try:
+        with engine.connect() as conn:
+            # Check if user exists
+            result = conn.execute(
+                text("SELECT id FROM users WHERE id = :id"),
+                {"id": user_data['id']}
+            ).fetchone()
+            
+            if result:
+                # Update existing user
+                conn.execute(
+                    text("""
+                        UPDATE users 
+                        SET name = :name, profile_image = :profile_image, 
+                            url = :url, roles = :roles, last_login = CURRENT_TIMESTAMP
+                        WHERE id = :id
+                    """),
+                    {
+                        "id": user_data['id'],
+                        "name": user_data.get('name', ''),
+                        "profile_image": user_data.get('profile_image', ''),
+                        "url": user_data.get('url', ''),
+                        "roles": user_data.get('roles', '')
+                    }
+                )
+            else:
+                # Insert new user
+                conn.execute(
+                    text("""
+                        INSERT INTO users (id, name, profile_image, url, roles)
+                        VALUES (:id, :name, :profile_image, :url, :roles)
+                    """),
+                    {
+                        "id": user_data['id'],
+                        "name": user_data.get('name', ''),
+                        "profile_image": user_data.get('profile_image', ''),
+                        "url": user_data.get('url', ''),
+                        "roles": user_data.get('roles', '')
+                    }
+                )
+            conn.commit()
+            return True
+    except Exception as e:
+        print(f"Error saving user: {e}")
+        return False
+
+def get_user_from_db(engine, user_id: str) -> Optional[Dict]:
+    """Get user from database by ID"""
+    if not engine or not user_id:
+        return None
+    
+    try:
+        with engine.connect() as conn:
+            result = conn.execute(
+                text("SELECT * FROM users WHERE id = :id"),
+                {"id": user_id}
+            ).fetchone()
+            
+            if result:
+                return {
+                    'id': result[0],
+                    'name': result[1],
+                    'email': result[2],
+                    'profile_image': result[3],
+                    'url': result[4],
+                    'roles': result[5],
+                    'created_at': result[6],
+                    'last_login': result[7]
+                }
+    except Exception as e:
+        print(f"Error getting user: {e}")
+    
+    return None
+
 def render_replit_auth_button():
     """Render the Replit Auth login button for unauthenticated users"""
     auth_html = """
@@ -1120,6 +1199,10 @@ def render_sidebar(db_engine, agent):
         if replit_user:
             st.session_state.current_user = replit_user
             st.success(f"Signed in as {replit_user['name']}")
+            
+            # Save user to database on login
+            if db_engine:
+                save_user_to_db(db_engine, replit_user)
             
             if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
                 st.session_state.previous_user = replit_user['id']

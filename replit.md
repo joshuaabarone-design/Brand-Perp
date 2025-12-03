@@ -23,6 +23,7 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 **Dec 3, 2025 Updates**:
 - Switched from Supabase to Replit's built-in PostgreSQL database for storage
 - Simplified authentication to Replit Auth only
+- Added users table to store user login information in PostgreSQL
 - Increased image analysis limit from 3 to 15 images with slider control
 
 **Previous Changes (Nov 26, 2025)**:
