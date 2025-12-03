@@ -27,8 +27,9 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - Added team collaboration feature: multiple users can work on one brand
 - New Teams tab for creating teams, adding members, and sharing brand guidelines
 - Increased image analysis limit from 3 to 15 images with slider control
-- "NeuroSemiotic Brand Architect" agent stored in Replit PostgreSQL
-- Added refresh button to update agent to latest version
+- Agent fetched from AgentForge via Replit Object Storage (DEFAULT_OBJECT_STORAGE_BUCKET_ID)
+- "NeuroSemiotic Brand Architect" agent pulled from AgentForge, not created locally
+- Added refresh button to pull latest agent updates from AgentForge
 
 **Previous Changes (Nov 26, 2025)**:
 - AI Model Switch: Gemini (chat/guidelines) + Grok (vision/image generation)
