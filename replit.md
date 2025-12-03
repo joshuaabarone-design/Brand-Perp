@@ -27,6 +27,8 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - Added team collaboration feature: multiple users can work on one brand
 - New Teams tab for creating teams, adding members, and sharing brand guidelines
 - Increased image analysis limit from 3 to 15 images with slider control
+- Connected to AgentForge (Supabase) to fetch "NeuroSemiotic Brand Architect" agent
+- Added refresh button to pull latest agent updates from AgentForge
 
 **Previous Changes (Nov 26, 2025)**:
 - AI Model Switch: Gemini (chat/guidelines) + Grok (vision/image generation)

@@ -11,6 +11,7 @@ from google import genai
 from google.genai import types
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from supabase import create_client, Client
 
 # Modern AgentForge-style CSS
 AGENTFORGE_STYLE = """
@@ -533,6 +534,57 @@ def get_db_session(engine):
     """Get a database session"""
     Session = sessionmaker(bind=engine)
     return Session()
+
+@st.cache_resource
+def init_agentforge_supabase():
+    """Initialize Supabase client for AgentForge agent management"""
+    supabase_url = os.environ.get("SUPABASE_URL")
+    supabase_key = os.environ.get("SUPABASE_KEY")
+    
+    if not supabase_url or not supabase_key:
+        return None
+    
+    try:
+        return create_client(supabase_url, supabase_key)
+    except Exception as e:
+        print(f"AgentForge Supabase connection failed: {e}")
+        return None
+
+def fetch_agentforge_agent(supabase_client, agent_name: str) -> Optional[Dict[str, Any]]:
+    """Fetch an agent from AgentForge (Supabase) by name"""
+    if not supabase_client:
+        return None
+    
+    try:
+        response = supabase_client.table("agents").select("*").eq("name", agent_name).limit(1).execute()
+        
+        if response.data and len(response.data) > 0:
+            agent_data = response.data[0]
+            return {
+                'id': agent_data.get('id'),
+                'name': agent_data.get('name', agent_name),
+                'document_name': agent_data.get('document_name', 'AgentForge'),
+                'system_prompt': agent_data.get('system_prompt', ''),
+                'input_schema': agent_data.get('input_schema', []),
+                'source': 'agentforge'
+            }
+    except Exception as e:
+        print(f"Error fetching agent from AgentForge: {e}")
+    
+    return None
+
+def refresh_agentforge_agent(supabase_client, agent_name: str) -> Optional[Dict[str, Any]]:
+    """Force refresh agent from AgentForge to get latest updates"""
+    if not supabase_client:
+        return None
+    
+    # Clear cache and fetch fresh
+    agent = fetch_agentforge_agent(supabase_client, agent_name)
+    if agent:
+        st.session_state.agent = agent
+        st.session_state.agent_loaded = True
+        return agent
+    return None
 
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
     """Research brand information using Gemini AI"""
@@ -1480,7 +1532,24 @@ def render_sidebar(db_engine, agent):
         </div>
         """, unsafe_allow_html=True)
         
-        st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
+        agent_source = agent.get('source', 'local')
+        if agent_source == 'agentforge':
+            st.caption(f"📄 {agent.get('document_name', 'AgentForge')} (AgentForge)")
+        else:
+            st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
+        
+        # Refresh AgentForge agent button
+        agentforge_client = st.session_state.get('agentforge_client')
+        if agentforge_client:
+            if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
+                default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
+                refreshed = refresh_agentforge_agent(agentforge_client, default_agent_name)
+                if refreshed:
+                    st.success(f"Agent '{default_agent_name}' refreshed!")
+                    st.session_state.chat_history = []
+                    st.rerun()
+                else:
+                    st.warning("Could not refresh agent. Using current version.")
         
         # Authentication section
         st.markdown("---")
@@ -1567,6 +1636,7 @@ def main():
     gemini_client = init_gemini()
     grok_client = init_grok()
     db_engine = init_database()
+    agentforge_client = init_agentforge_supabase()  # Connect to AgentForge for agents
     
     if not gemini_client:
         st.error("Gemini AI is required for this app. Please check the configuration.")
@@ -1576,14 +1646,25 @@ def main():
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = None
         default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
-        if db_engine:
+        
+        # First try to fetch from AgentForge (Supabase)
+        if agentforge_client:
+            agent = fetch_agentforge_agent(agentforge_client, default_agent_name)
+        
+        # Fallback to local database
+        if not agent and db_engine:
             agent = load_agent_by_name(db_engine, default_agent_name)
         
+        # Final fallback to default
         if not agent:
             agent = get_default_agent()
         
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
+    
+    # Store agentforge client in session for refresh functionality
+    if 'agentforge_client' not in st.session_state:
+        st.session_state.agentforge_client = agentforge_client
     
     if 'user_context' not in st.session_state:
         st.session_state.user_context = {}
