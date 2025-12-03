@@ -536,14 +536,59 @@ def get_db_session(engine):
     Session = sessionmaker(bind=engine)
     return Session()
 
+def register_with_agentforge(agent_id: int = 1) -> bool:
+    """Register this app with AgentForge to receive agent updates"""
+    try:
+        repl_id = os.environ.get('REPL_ID', '')
+        if not repl_id:
+            print("REPL_ID not found in environment")
+            return False
+        
+        api_url = f"{AGENTFORGE_URL}/api/apps/register"
+        response = requests.post(
+            api_url,
+            headers={'Content-Type': 'application/json'},
+            json={
+                'appReplId': repl_id,
+                'appName': 'Brand Forge AI',
+                'agentId': agent_id,
+                'autoUpdate': 1
+            },
+            timeout=10
+        )
+        
+        if response.status_code in [200, 201]:
+            print(f"Successfully registered with AgentForge")
+            return True
+        else:
+            print(f"AgentForge registration returned status {response.status_code}")
+    except Exception as e:
+        print(f"Error registering with AgentForge: {e}")
+    
+    return False
+
 def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
     """Fetch agent configuration from AgentForge via HTTP API"""
     try:
-        api_url = f"{AGENTFORGE_URL}/api/agents/{agent_id}"
+        repl_id = os.environ.get('REPL_ID', '')
+        if not repl_id:
+            print("REPL_ID not found in environment")
+            return None
+        
+        # First, ensure we're registered
+        register_with_agentforge(agent_id)
+        
+        # Now fetch updates
+        api_url = f"{AGENTFORGE_URL}/api/apps/{repl_id}/updates"
         response = requests.get(api_url, timeout=10)
         
         if response.status_code == 200:
-            agent_data = response.json()
+            data = response.json()
+            agent_data = data.get('version', {})
+            
+            if not agent_data:
+                print("No agent version found in response")
+                return None
             
             # Build system prompt from agent data
             system_prompt = agent_data.get('description', '')
@@ -555,13 +600,18 @@ def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
                 for cap in capabilities:
                     system_prompt += f"- {cap}\n"
             
+            # Mark as synced
+            sync_url = f"{AGENTFORGE_URL}/api/apps/{repl_id}/sync"
+            requests.post(sync_url, timeout=5)
+            
             return {
-                'id': agent_data.get('id'),
+                'id': agent_id,
                 'name': agent_data.get('name', 'NeuroSemiotic Brand Architect'),
                 'document_name': 'AgentForge',
                 'system_prompt': system_prompt,
                 'role': agent_data.get('role', ''),
                 'capabilities': capabilities,
+                'version_number': agent_data.get('versionNumber', 1),
                 'input_schema': [],
                 'source': 'agentforge'
             }
