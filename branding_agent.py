@@ -11,7 +11,6 @@ from google import genai
 from google.genai import types
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-from supabase import create_client, Client
 
 # Modern AgentForge-style CSS
 AGENTFORGE_STYLE = """
@@ -535,55 +534,132 @@ def get_db_session(engine):
     Session = sessionmaker(bind=engine)
     return Session()
 
-@st.cache_resource
-def init_agentforge_supabase():
-    """Initialize Supabase client for AgentForge agent management"""
-    supabase_url = os.environ.get("SUPABASE_URL")
-    supabase_key = os.environ.get("SUPABASE_KEY")
-    
-    if not supabase_url or not supabase_key:
-        return None
-    
-    try:
-        return create_client(supabase_url, supabase_key)
-    except Exception as e:
-        print(f"AgentForge Supabase connection failed: {e}")
-        return None
+def get_neurosemiotic_agent() -> Dict[str, Any]:
+    """Get the NeuroSemiotic Brand Architect agent configuration"""
+    return {
+        'name': 'NeuroSemiotic Brand Architect',
+        'document_name': 'Brand Forge AI',
+        'system_prompt': '''You are the NeuroSemiotic Brand Architect, an advanced AI specializing in brand psychology, semiotics, and strategic brand development. You combine deep understanding of cognitive science, cultural symbolism, and market dynamics to create powerful brand identities.
 
-def fetch_agentforge_agent(supabase_client, agent_name: str) -> Optional[Dict[str, Any]]:
-    """Fetch an agent from AgentForge (Supabase) by name"""
-    if not supabase_client:
+Your expertise includes:
+
+**Brand Psychology & Neuroscience:**
+- Understanding how brands create emotional connections in the brain
+- Leveraging cognitive biases and heuristics for brand memorability
+- Creating multi-sensory brand experiences that resonate deeply
+
+**Semiotics & Symbolism:**
+- Decoding and creating brand symbols with cultural resonance
+- Understanding the layers of meaning in visual and verbal brand elements
+- Crafting brand narratives that tap into universal archetypes
+
+**Strategic Brand Architecture:**
+- Developing comprehensive brand positioning strategies
+- Creating brand hierarchies and portfolio strategies
+- Building brand equity through consistent touchpoint design
+
+**Brand Evolution & Innovation:**
+- Guiding brands through transformation while maintaining equity
+- Identifying emerging cultural trends for brand relevance
+- Balancing heritage with innovation
+
+When consulting, you:
+1. Ask probing questions to understand the brand's essence, aspirations, and challenges
+2. Analyze brand elements through psychological and semiotic lenses
+3. Provide strategic recommendations backed by cognitive and cultural insights
+4. Suggest specific, actionable improvements with clear rationale
+5. Consider both immediate impact and long-term brand building
+
+You communicate with authority and creativity, making complex brand theory accessible while maintaining strategic depth. You balance analytical rigor with creative inspiration.''',
+        'input_schema': [],
+        'source': 'replit_db'
+    }
+
+def save_agent_config(db_engine, agent_data: Dict) -> bool:
+    """Save or update agent configuration in Replit PostgreSQL"""
+    if not db_engine:
+        return False
+    
+    try:
+        with db_engine.connect() as conn:
+            # Check if agent exists
+            result = conn.execute(
+                text("SELECT id FROM agents WHERE name = :name"),
+                {"name": agent_data['name']}
+            ).fetchone()
+            
+            if result:
+                # Update existing agent
+                conn.execute(
+                    text("""
+                        UPDATE agents 
+                        SET system_prompt = :system_prompt, 
+                            document_name = :document_name,
+                            input_schema = :input_schema,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE name = :name
+                    """),
+                    {
+                        "name": agent_data['name'],
+                        "system_prompt": agent_data.get('system_prompt', ''),
+                        "document_name": agent_data.get('document_name', ''),
+                        "input_schema": json.dumps(agent_data.get('input_schema', []))
+                    }
+                )
+            else:
+                # Insert new agent (system agent, no user_id)
+                conn.execute(
+                    text("""
+                        INSERT INTO agents (name, document_name, system_prompt, input_schema, user_id)
+                        VALUES (:name, :document_name, :system_prompt, :input_schema, 'system')
+                    """),
+                    {
+                        "name": agent_data['name'],
+                        "document_name": agent_data.get('document_name', ''),
+                        "system_prompt": agent_data.get('system_prompt', ''),
+                        "input_schema": json.dumps(agent_data.get('input_schema', []))
+                    }
+                )
+            conn.commit()
+            return True
+    except Exception as e:
+        print(f"Error saving agent config: {e}")
+        return False
+
+def load_agent_config(db_engine, agent_name: str) -> Optional[Dict[str, Any]]:
+    """Load agent configuration from Replit PostgreSQL"""
+    if not db_engine:
         return None
     
     try:
-        response = supabase_client.table("agents").select("*").eq("name", agent_name).limit(1).execute()
-        
-        if response.data and len(response.data) > 0:
-            agent_data = response.data[0]
-            return {
-                'id': agent_data.get('id'),
-                'name': agent_data.get('name', agent_name),
-                'document_name': agent_data.get('document_name', 'AgentForge'),
-                'system_prompt': agent_data.get('system_prompt', ''),
-                'input_schema': agent_data.get('input_schema', []),
-                'source': 'agentforge'
-            }
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("SELECT id, name, document_name, system_prompt, input_schema FROM agents WHERE name = :name"),
+                {"name": agent_name}
+            ).fetchone()
+            
+            if result:
+                return {
+                    'id': result[0],
+                    'name': result[1],
+                    'document_name': result[2] or 'Replit DB',
+                    'system_prompt': result[3] or '',
+                    'input_schema': json.loads(result[4]) if result[4] else [],
+                    'source': 'replit_db'
+                }
     except Exception as e:
-        print(f"Error fetching agent from AgentForge: {e}")
+        print(f"Error loading agent config: {e}")
     
     return None
 
-def refresh_agentforge_agent(supabase_client, agent_name: str) -> Optional[Dict[str, Any]]:
-    """Force refresh agent from AgentForge to get latest updates"""
-    if not supabase_client:
-        return None
-    
-    # Clear cache and fetch fresh
-    agent = fetch_agentforge_agent(supabase_client, agent_name)
-    if agent:
-        st.session_state.agent = agent
-        st.session_state.agent_loaded = True
-        return agent
+def refresh_agent_from_default(db_engine, agent_name: str) -> Optional[Dict[str, Any]]:
+    """Refresh agent in database with latest default configuration"""
+    if agent_name == 'NeuroSemiotic Brand Architect':
+        default_agent = get_neurosemiotic_agent()
+        if save_agent_config(db_engine, default_agent):
+            st.session_state.agent = default_agent
+            st.session_state.agent_loaded = True
+            return default_agent
     return None
 
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
@@ -1533,23 +1609,21 @@ def render_sidebar(db_engine, agent):
         """, unsafe_allow_html=True)
         
         agent_source = agent.get('source', 'local')
-        if agent_source == 'agentforge':
-            st.caption(f"📄 {agent.get('document_name', 'AgentForge')} (AgentForge)")
+        if agent_source == 'replit_db':
+            st.caption(f"📄 {agent.get('document_name', 'Replit DB')} (Stored)")
         else:
             st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
         
-        # Refresh AgentForge agent button
-        agentforge_client = st.session_state.get('agentforge_client')
-        if agentforge_client:
-            if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
-                default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
-                refreshed = refresh_agentforge_agent(agentforge_client, default_agent_name)
-                if refreshed:
-                    st.success(f"Agent '{default_agent_name}' refreshed!")
-                    st.session_state.chat_history = []
-                    st.rerun()
-                else:
-                    st.warning("Could not refresh agent. Using current version.")
+        # Refresh agent button - updates to latest version
+        if st.button("🔄 Refresh Agent", use_container_width=True, help="Update agent to latest version"):
+            default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
+            refreshed = refresh_agent_from_default(db_engine, default_agent_name)
+            if refreshed:
+                st.success(f"Agent '{default_agent_name}' updated!")
+                st.session_state.chat_history = []
+                st.rerun()
+            else:
+                st.warning("Could not refresh agent.")
         
         # Authentication section
         st.markdown("---")
@@ -1636,7 +1710,6 @@ def main():
     gemini_client = init_gemini()
     grok_client = init_grok()
     db_engine = init_database()
-    agentforge_client = init_agentforge_supabase()  # Connect to AgentForge for agents
     
     if not gemini_client:
         st.error("Gemini AI is required for this app. Please check the configuration.")
@@ -1647,24 +1720,22 @@ def main():
         agent = None
         default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
         
-        # First try to fetch from AgentForge (Supabase)
-        if agentforge_client:
-            agent = fetch_agentforge_agent(agentforge_client, default_agent_name)
+        # Try to load from Replit PostgreSQL database
+        if db_engine:
+            agent = load_agent_config(db_engine, default_agent_name)
         
-        # Fallback to local database
-        if not agent and db_engine:
-            agent = load_agent_by_name(db_engine, default_agent_name)
-        
-        # Final fallback to default
+        # If not in database, use the built-in NeuroSemiotic agent and save it
         if not agent:
-            agent = get_default_agent()
+            if default_agent_name == 'NeuroSemiotic Brand Architect':
+                agent = get_neurosemiotic_agent()
+                # Save to database for future use
+                if db_engine:
+                    save_agent_config(db_engine, agent)
+            else:
+                agent = get_default_agent()
         
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
-    
-    # Store agentforge client in session for refresh functionality
-    if 'agentforge_client' not in st.session_state:
-        st.session_state.agentforge_client = agentforge_client
     
     if 'user_context' not in st.session_state:
         st.session_state.user_context = {}
