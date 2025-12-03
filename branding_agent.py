@@ -536,59 +536,15 @@ def get_db_session(engine):
     Session = sessionmaker(bind=engine)
     return Session()
 
-def register_with_agentforge(agent_id: int = 1) -> bool:
-    """Register this app with AgentForge to receive agent updates"""
+def fetch_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
+    """Fetch agent configuration from AgentForge via public HTTP API"""
     try:
-        repl_id = os.environ.get('REPL_ID', '')
-        if not repl_id:
-            print("REPL_ID not found in environment")
-            return False
-        
-        api_url = f"{AGENTFORGE_URL}/api/apps/register"
-        response = requests.post(
-            api_url,
-            headers={'Content-Type': 'application/json'},
-            json={
-                'appReplId': repl_id,
-                'appName': 'Brand Forge AI',
-                'agentId': agent_id,
-                'autoUpdate': 1
-            },
-            timeout=10
-        )
-        
-        if response.status_code in [200, 201]:
-            print(f"Successfully registered with AgentForge")
-            return True
-        else:
-            print(f"AgentForge registration returned status {response.status_code}")
-    except Exception as e:
-        print(f"Error registering with AgentForge: {e}")
-    
-    return False
-
-def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
-    """Fetch agent configuration from AgentForge via HTTP API"""
-    try:
-        repl_id = os.environ.get('REPL_ID', '')
-        if not repl_id:
-            print("REPL_ID not found in environment")
-            return None
-        
-        # First, ensure we're registered
-        register_with_agentforge(agent_id)
-        
-        # Now fetch updates
-        api_url = f"{AGENTFORGE_URL}/api/apps/{repl_id}/updates"
+        # Use the simple public endpoint - no registration needed
+        api_url = f"{AGENTFORGE_URL}/api/agents/{agent_id}/public"
         response = requests.get(api_url, timeout=10)
         
         if response.status_code == 200:
-            data = response.json()
-            agent_data = data.get('version', {})
-            
-            if not agent_data:
-                print("No agent version found in response")
-                return None
+            agent_data = response.json()
             
             # Build system prompt from agent data
             system_prompt = agent_data.get('description', '')
@@ -600,9 +556,7 @@ def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
                 for cap in capabilities:
                     system_prompt += f"- {cap}\n"
             
-            # Mark as synced
-            sync_url = f"{AGENTFORGE_URL}/api/apps/{repl_id}/sync"
-            requests.post(sync_url, timeout=5)
+            print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from AgentForge")
             
             return {
                 'id': agent_id,
@@ -611,7 +565,6 @@ def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
                 'system_prompt': system_prompt,
                 'role': agent_data.get('role', ''),
                 'capabilities': capabilities,
-                'version_number': agent_data.get('versionNumber', 1),
                 'input_schema': [],
                 'source': 'agentforge'
             }
@@ -626,7 +579,7 @@ def fetch_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
     
     return None
 
-def refresh_agent_from_agentforge(agent_id: int = 1) -> Optional[Dict[str, Any]]:
+def refresh_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
     """Force refresh agent from AgentForge HTTP API"""
     agent = fetch_agent_from_agentforge(agent_id)
     if agent:
@@ -1590,7 +1543,7 @@ def render_sidebar(db_engine, agent):
         # Refresh agent button - pulls latest from AgentForge via HTTP API
         if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
             with st.spinner("Fetching agent from AgentForge..."):
-                refreshed = refresh_agent_from_agentforge(agent_id=1)
+                refreshed = refresh_agent_from_agentforge(agent_id=2)
                 if refreshed:
                     st.success(f"Agent '{refreshed.get('name', 'Agent')}' updated from AgentForge!")
                     st.session_state.chat_history = []
@@ -1692,8 +1645,8 @@ def main():
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = None
         
-        # Fetch agent from AgentForge via HTTP API
-        agent = fetch_agent_from_agentforge(agent_id=1)
+        # Fetch agent from AgentForge via HTTP API (agent ID 2)
+        agent = fetch_agent_from_agentforge(agent_id=2)
         
         # Fallback to default agent if not found in AgentForge
         if not agent:
