@@ -27,10 +27,13 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - Added team collaboration feature: multiple users can work on one brand
 - New Teams tab for creating teams, adding members, and sharing brand guidelines
 - Increased image analysis limit from 3 to 15 images with slider control
-- Agent fetched from AgentForge via HTTP API (AGENTFORGE_URL environment variable)
-- "NeuroSemiotic Brand Architect" agent (ID: 1) pulled from AgentForge HTTP API endpoint
-- Added refresh button to pull latest agent updates from AgentForge
+- **AgentForge Integration via Shared Object Storage**:
+  - Agent fetched from AgentForge's Object Storage bucket (added via "Add Bucket to Repl")
+  - Uses default ObjectStorageClient() to access shared bucket
+  - Agent loaded from `public/agents/agent_2.json`
+  - Fallback to HTTP API or default agent if unavailable
 - AgentForge URL: https://agent-forge-CadillacMojo.replit.app
+- AgentForge Bucket: replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336
 
 **Previous Changes (Nov 26, 2025)**:
 - AI Model Switch: Gemini (chat/guidelines) + Grok (vision/image generation)

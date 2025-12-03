@@ -552,15 +552,9 @@ def init_object_storage():
         return None
     
     try:
-        bucket_id = os.environ.get("AGENTFORGE_BUCKET_ID", "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336")
-        service_token = os.environ.get("AGENTFORGE_STORAGE_TOKEN")
-        
-        if service_token:
-            client = ObjectStorageClient(bucket_id=bucket_id, service_token=service_token)
-            print(f"Connected to AgentForge Object Storage with service token")
-        else:
-            client = ObjectStorageClient(bucket_id=bucket_id)
-            print(f"Connected to AgentForge Object Storage (no token - may have limited access)")
+        # Use default client - works when AgentForge bucket is added to this Repl via "Add Bucket to Repl"
+        client = ObjectStorageClient()
+        print(f"Connected to Object Storage")
         return client
     except Exception as e:
         print(f"Object Storage initialization failed: {e}")
