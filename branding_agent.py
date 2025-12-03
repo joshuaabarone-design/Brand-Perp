@@ -6,10 +6,11 @@ import json
 import requests
 from datetime import datetime
 from openai import OpenAI
-from supabase import create_client, Client
 from typing import Dict, List, Optional, Any
 from google import genai
 from google.genai import types
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import sessionmaker
 
 # Modern AgentForge-style CSS
 AGENTFORGE_STYLE = """
@@ -395,103 +396,6 @@ def render_replit_auth_button():
     """
     components.html(auth_html, height=60)
 
-# Supabase Auth helper functions
-def supabase_sign_up(supabase: Client, email: str, password: str) -> Optional[Dict]:
-    """Sign up a new user with email/password via Supabase Auth"""
-    try:
-        response = supabase.auth.sign_up({
-            "email": email,
-            "password": password
-        })
-        if response.user:
-            return {
-                'id': response.user.id,
-                'name': email.split('@')[0],
-                'email': email,
-                'auth_type': 'supabase'
-            }
-    except Exception as e:
-        error_msg = str(e)
-        if "already registered" in error_msg.lower():
-            st.error("This email is already registered. Please sign in instead.")
-        else:
-            st.error(f"Sign up failed: {error_msg}")
-    return None
-
-def supabase_sign_in(supabase: Client, email: str, password: str) -> Optional[Dict]:
-    """Sign in a user with email/password via Supabase Auth"""
-    try:
-        response = supabase.auth.sign_in_with_password({
-            "email": email,
-            "password": password
-        })
-        if response.user:
-            return {
-                'id': response.user.id,
-                'name': email.split('@')[0],
-                'email': email,
-                'auth_type': 'supabase'
-            }
-    except Exception as e:
-        error_msg = str(e)
-        if "invalid" in error_msg.lower():
-            st.error("Invalid email or password.")
-        else:
-            st.error(f"Sign in failed: {error_msg}")
-    return None
-
-def supabase_sign_out(supabase: Client) -> bool:
-    """Sign out the current user"""
-    try:
-        supabase.auth.sign_out()
-        return True
-    except Exception as e:
-        st.error(f"Sign out failed: {e}")
-        return False
-
-def render_supabase_auth_form(supabase: Client):
-    """Render email/password auth form for external users"""
-    if 'auth_mode' not in st.session_state:
-        st.session_state.auth_mode = 'signin'
-    
-    col1, col2 = st.columns(2)
-    with col1:
-        if st.button("Sign In", use_container_width=True, 
-                     type="primary" if st.session_state.auth_mode == 'signin' else "secondary"):
-            st.session_state.auth_mode = 'signin'
-            st.rerun()
-    with col2:
-        if st.button("Sign Up", use_container_width=True,
-                     type="primary" if st.session_state.auth_mode == 'signup' else "secondary"):
-            st.session_state.auth_mode = 'signup'
-            st.rerun()
-    
-    email = st.text_input("Email", key="auth_email", placeholder="you@example.com")
-    password = st.text_input("Password", type="password", key="auth_password", placeholder="••••••••")
-    
-    if st.session_state.auth_mode == 'signup':
-        if st.button("Create Account", use_container_width=True, type="primary"):
-            if email and password:
-                if len(password) < 6:
-                    st.error("Password must be at least 6 characters.")
-                else:
-                    user = supabase_sign_up(supabase, email, password)
-                    if user:
-                        st.session_state.current_user = user
-                        st.success("Account created! You're now signed in.")
-                        st.rerun()
-            else:
-                st.warning("Please enter email and password.")
-    else:
-        if st.button("Sign In", use_container_width=True, type="primary", key="signin_btn"):
-            if email and password:
-                user = supabase_sign_in(supabase, email, password)
-                if user:
-                    st.session_state.current_user = user
-                    st.success(f"Welcome back, {user['name']}!")
-                    st.rerun()
-            else:
-                st.warning("Please enter email and password.")
 
 st.set_page_config(
     page_title="Brand Forge AI",
@@ -532,15 +436,24 @@ def init_gemini():
     )
 
 @st.cache_resource
-def init_supabase():
-    """Initialize Supabase client"""
-    url = os.environ.get("SUPABASE_URL")
-    key = os.environ.get("SUPABASE_KEY")
+def init_database():
+    """Initialize PostgreSQL database connection"""
+    database_url = os.environ.get("DATABASE_URL")
     
-    if not url or not key:
+    if not database_url:
         return None
     
-    return create_client(url, key)
+    try:
+        engine = create_engine(database_url)
+        return engine
+    except Exception as e:
+        st.error(f"Database connection failed: {e}")
+        return None
+
+def get_db_session(engine):
+    """Get a database session"""
+    Session = sessionmaker(bind=engine)
+    return Session()
 
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
     """Research brand information using Gemini AI"""
@@ -965,8 +878,8 @@ Provide detailed content for each category."""
         st.error(f"Failed to generate guidelines: {str(e)}")
         return {}
 
-def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
-    """Save brand guidelines to Supabase with Replit Auth"""
+def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, str], brand_info: Dict[str, str] = None) -> bool:
+    """Save brand guidelines to PostgreSQL"""
     try:
         current_user = st.session_state.get('current_user')
         if not current_user:
@@ -975,25 +888,27 @@ def save_brand_guidelines(supabase: Client, name: str, guidelines: Dict[str, str
         
         user_id = current_user['id']
         
-        data = {
-            'user_id': user_id,
-            'name': name,
-            'guidelines': guidelines,
-            'brand_info': brand_info
-        }
-        
-        result = supabase.table('brand_guidelines').insert(data).execute()
+        with db_engine.connect() as conn:
+            conn.execute(
+                text("""
+                    INSERT INTO brand_guidelines (user_id, name, guidelines, brand_info)
+                    VALUES (:user_id, :name, :guidelines, :brand_info)
+                """),
+                {
+                    'user_id': user_id,
+                    'name': name,
+                    'guidelines': json.dumps(guidelines),
+                    'brand_info': json.dumps(brand_info) if brand_info else None
+                }
+            )
+            conn.commit()
         return True
     except Exception as e:
-        error_str = str(e)
-        if 'PGRST205' in error_str or 'not find the table' in error_str:
-            st.error("Database table not found. Please run the SQL setup script.")
-        else:
-            st.error(f"Failed to save guidelines: {str(e)}")
+        st.error(f"Failed to save guidelines: {str(e)}")
         return False
 
-def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
-    """Load saved brand guidelines from Supabase with pagination"""
+def load_brand_guidelines(db_engine, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+    """Load saved brand guidelines from PostgreSQL with pagination"""
     try:
         current_user = st.session_state.get('current_user')
         if not current_user:
@@ -1001,64 +916,34 @@ def load_brand_guidelines(supabase: Client, limit: int = 50, offset: int = 0) ->
         
         user_id = current_user['id']
         
-        result = supabase.table('brand_guidelines')\
-            .select('id, name, guidelines, brand_info, created_at, updated_at')\
-            .eq('user_id', user_id)\
-            .order('created_at', desc=True)\
-            .range(offset, offset + limit - 1)\
-            .execute()
-        
-        guidelines_list = []
-        if result.data:
-            for item in result.data:
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT id, name, guidelines, brand_info, created_at, updated_at
+                    FROM brand_guidelines
+                    WHERE user_id = :user_id
+                    ORDER BY created_at DESC
+                    LIMIT :limit OFFSET :offset
+                """),
+                {'user_id': user_id, 'limit': limit, 'offset': offset}
+            )
+            
+            guidelines_list = []
+            for row in result:
                 guidelines_list.append({
-                    'id': item.get('id'),
-                    'name': item.get('name'),
-                    'guidelines': item.get('guidelines', {}),
-                    'brand_info': item.get('brand_info', {}),
-                    'created_at': item.get('created_at'),
-                    'updated_at': item.get('updated_at')
+                    'id': row[0],
+                    'name': row[1],
+                    'guidelines': row[2] if isinstance(row[2], dict) else json.loads(row[2]) if row[2] else {},
+                    'brand_info': row[3] if isinstance(row[3], dict) else json.loads(row[3]) if row[3] else {},
+                    'created_at': str(row[4]) if row[4] else None,
+                    'updated_at': str(row[5]) if row[5] else None
                 })
-        return guidelines_list
+            return guidelines_list
     except Exception as e:
-        import traceback
-        print(f"Error loading brand guidelines: {traceback.format_exc()}")
+        print(f"Error loading brand guidelines: {str(e)}")
         return []
 
-def search_brand_guidelines(supabase: Client, search_term: str, limit: int = 50) -> List[Dict[str, Any]]:
-    """Search brand guidelines by name or content"""
-    try:
-        current_user = st.session_state.get('current_user')
-        if not current_user:
-            return []
-        
-        user_id = current_user['id']
-        
-        result = supabase.table('brand_guidelines')\
-            .select('id, name, guidelines, brand_info, created_at, updated_at')\
-            .eq('user_id', user_id)\
-            .ilike('name', f'%{search_term}%')\
-            .order('created_at', desc=True)\
-            .limit(limit)\
-            .execute()
-        
-        guidelines_list = []
-        if result.data:
-            for item in result.data:
-                guidelines_list.append({
-                    'id': item.get('id'),
-                    'name': item.get('name'),
-                    'guidelines': item.get('guidelines', {}),
-                    'brand_info': item.get('brand_info', {}),
-                    'created_at': item.get('created_at'),
-                    'updated_at': item.get('updated_at')
-                })
-        return guidelines_list
-    except Exception as e:
-        print(f"Error searching brand guidelines: {str(e)}")
-        return []
-
-def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
+def delete_brand_guidelines(db_engine, guideline_id: int) -> bool:
     """Delete a saved brand guideline"""
     try:
         current_user = st.session_state.get('current_user')
@@ -1067,13 +952,19 @@ def delete_brand_guidelines(supabase: Client, guideline_id: int) -> bool:
             return False
         
         user_id = current_user['id']
-        supabase.table('brand_guidelines').delete().eq('id', guideline_id).eq('user_id', user_id).execute()
+        
+        with db_engine.connect() as conn:
+            conn.execute(
+                text("DELETE FROM brand_guidelines WHERE id = :id AND user_id = :user_id"),
+                {'id': guideline_id, 'user_id': user_id}
+            )
+            conn.commit()
         return True
     except Exception as e:
         st.error(f"Failed to delete guidelines: {str(e)}")
         return False
 
-def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
+def list_user_agents(db_engine) -> List[Dict[str, Any]]:
     """List all agents created by the current user"""
     try:
         current_user = st.session_state.get('current_user')
@@ -1081,16 +972,32 @@ def list_user_agents(supabase: Client) -> List[Dict[str, Any]]:
             return []
         
         user_id = current_user['id']
-        response = supabase.table('agents').select('id, name, document_name, created_at').eq('user_id', user_id).order('created_at', desc=True).execute()
         
-        if response.data:
-            return response.data
-        return []
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT id, name, document_name, created_at
+                    FROM agents
+                    WHERE user_id = :user_id
+                    ORDER BY created_at DESC
+                """),
+                {'user_id': user_id}
+            )
+            
+            agents = []
+            for row in result:
+                agents.append({
+                    'id': row[0],
+                    'name': row[1],
+                    'document_name': row[2],
+                    'created_at': str(row[3]) if row[3] else None
+                })
+            return agents
     except Exception as e:
         print(f"Error listing agents: {str(e)}")
         return []
 
-def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, Any]]:
+def load_agent_from_db(db_engine, agent_id: int) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration from database"""
     try:
         current_user = st.session_state.get('current_user')
@@ -1098,23 +1005,32 @@ def load_agent_from_db(supabase: Client, agent_id: int) -> Optional[Dict[str, An
             return None
         
         user_id = current_user['id']
-        response = supabase.table('agents').select('*').eq('id', agent_id).eq('user_id', user_id).execute()
         
-        if response.data and len(response.data) > 0:
-            agent_data = response.data[0]
-            return {
-                'id': agent_data.get('id'),
-                'name': agent_data.get('name', 'Custom Agent'),
-                'document_name': agent_data.get('document_name', 'N/A'),
-                'system_prompt': agent_data.get('system_prompt', ''),
-                'input_schema': agent_data.get('input_schema', [])
-            }
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT id, name, document_name, system_prompt, input_schema
+                    FROM agents
+                    WHERE id = :id AND user_id = :user_id
+                """),
+                {'id': agent_id, 'user_id': user_id}
+            )
+            
+            row = result.fetchone()
+            if row:
+                return {
+                    'id': row[0],
+                    'name': row[1] or 'Custom Agent',
+                    'document_name': row[2] or 'N/A',
+                    'system_prompt': row[3] or '',
+                    'input_schema': row[4] if isinstance(row[4], list) else json.loads(row[4]) if row[4] else []
+                }
         return None
     except Exception as e:
         print(f"Error loading agent: {str(e)}")
         return None
 
-def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, Any]]:
+def load_agent_by_name(db_engine, agent_name: str) -> Optional[Dict[str, Any]]:
     """Load a specific agent configuration by name from database"""
     try:
         current_user = st.session_state.get('current_user')
@@ -1122,17 +1038,26 @@ def load_agent_by_name(supabase: Client, agent_name: str) -> Optional[Dict[str, 
             return None
         
         user_id = current_user['id']
-        response = supabase.table('agents').select('*').eq('name', agent_name).eq('user_id', user_id).execute()
         
-        if response.data and len(response.data) > 0:
-            agent_data = response.data[0]
-            return {
-                'id': agent_data.get('id'),
-                'name': agent_data.get('name', 'Custom Agent'),
-                'document_name': agent_data.get('document_name', 'N/A'),
-                'system_prompt': agent_data.get('system_prompt', ''),
-                'input_schema': agent_data.get('input_schema', [])
-            }
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT id, name, document_name, system_prompt, input_schema
+                    FROM agents
+                    WHERE name = :name AND user_id = :user_id
+                """),
+                {'name': agent_name, 'user_id': user_id}
+            )
+            
+            row = result.fetchone()
+            if row:
+                return {
+                    'id': row[0],
+                    'name': row[1] or 'Custom Agent',
+                    'document_name': row[2] or 'N/A',
+                    'system_prompt': row[3] or '',
+                    'input_schema': row[4] if isinstance(row[4], list) else json.loads(row[4]) if row[4] else []
+                }
         return None
     except Exception as e:
         print(f"Error loading agent by name: {str(e)}")
@@ -1161,7 +1086,7 @@ When discussing visual branding, always consider colors, typography, imagery sty
         'input_schema': []
     }
 
-def render_sidebar(supabase, agent):
+def render_sidebar(db_engine, agent):
     """Render the modern sidebar"""
     with st.sidebar:
         # Logo and branding
@@ -1203,36 +1128,17 @@ def render_sidebar(supabase, agent):
                 if 'agent' in st.session_state:
                     del st.session_state.agent
                 st.rerun()
-        elif st.session_state.get('current_user') and st.session_state.current_user.get('auth_type') == 'supabase':
-            user = st.session_state.current_user
-            st.success(f"Signed in as {user.get('name', user.get('email', 'User'))}")
-            if st.button("Sign Out", use_container_width=True):
-                if supabase and supabase_sign_out(supabase):
-                    st.session_state.current_user = None
-                    if 'agent_loaded' in st.session_state:
-                        del st.session_state.agent_loaded
-                    if 'agent' in st.session_state:
-                        del st.session_state.agent
-                    st.rerun()
         else:
             st.session_state.current_user = None
             st.markdown('<p style="color: #94a3b8; font-size: 0.875rem;">Sign in to save your work</p>', unsafe_allow_html=True)
-            
-            with st.expander("Replit Account", expanded=False):
-                st.caption("Use your Replit account")
-                render_replit_auth_button()
-            
-            if supabase:
-                with st.expander("Email & Password", expanded=True):
-                    st.caption("Sign in or create an account")
-                    render_supabase_auth_form(supabase)
+            render_replit_auth_button()
         
         # Agent selection (if logged in)
-        if supabase and st.session_state.get('current_user'):
+        if db_engine and st.session_state.get('current_user'):
             st.markdown("---")
             st.markdown("### Switch Agent")
             
-            user_agents = list_user_agents(supabase)
+            user_agents = list_user_agents(db_engine)
             
             if user_agents:
                 agent_options = ["Brand Forge AI (Default)"] + [
@@ -1255,7 +1161,7 @@ def render_sidebar(supabase, agent):
                     else:
                         idx = agent_options.index(selected) - 1
                         agent_data = user_agents[idx]
-                        loaded = load_agent_from_db(supabase, agent_data['id'])
+                        loaded = load_agent_from_db(db_engine, agent_data['id'])
                         if loaded:
                             st.session_state.agent = loaded
                             st.session_state.chat_history = []
@@ -1285,7 +1191,7 @@ def render_sidebar(supabase, agent):
 def main():
     gemini_client = init_gemini()
     grok_client = init_grok()
-    supabase = init_supabase()
+    db_engine = init_database()
     
     if not gemini_client:
         st.error("Gemini AI is required for this app. Please check the configuration.")
@@ -1295,8 +1201,8 @@ def main():
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = None
         default_agent_name = os.environ.get('DEFAULT_AGENT_NAME', 'NeuroSemiotic Brand Architect')
-        if supabase:
-            agent = load_agent_by_name(supabase, default_agent_name)
+        if db_engine:
+            agent = load_agent_by_name(db_engine, default_agent_name)
         
         if not agent:
             agent = get_default_agent()
@@ -1335,7 +1241,7 @@ def main():
     agent = st.session_state.agent
     
     # Render sidebar
-    render_sidebar(supabase, agent)
+    render_sidebar(db_engine, agent)
     
     # Main header
     st.markdown('<h1 class="main-header">Brand Forge AI</h1>', unsafe_allow_html=True)
@@ -1756,7 +1662,7 @@ Be specific and actionable in your recommendations.
                         st.warning("Please set up your brand first.")
             
             # Database save
-            if supabase and st.session_state.get('current_user'):
+            if db_engine and st.session_state.get('current_user'):
                 st.markdown("---")
                 col1, col2 = st.columns([3, 1])
                 with col1:
@@ -1772,7 +1678,7 @@ Be specific and actionable in your recommendations.
                                 'Logo Usage': logo_usage,
                                 'Other Guidelines': other_guidelines
                             }
-                            if save_brand_guidelines(supabase, guideline_name, current_guidelines):
+                            if save_brand_guidelines(db_engine, guideline_name, current_guidelines):
                                 st.success(f"Saved '{guideline_name}'!")
                         else:
                             st.warning("Enter a name first.")

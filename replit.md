@@ -21,8 +21,8 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Database Persistence**: Save guidelines to Supabase
 
 **Dec 3, 2025 Updates**:
-- Added dual authentication: Replit Auth + Supabase Auth (email/password)
-- External users can now sign up and sign in outside of Replit
+- Switched from Supabase to Replit's built-in PostgreSQL database for storage
+- Simplified authentication to Replit Auth only
 - Increased image analysis limit from 3 to 15 images with slider control
 
 **Previous Changes (Nov 26, 2025)**:
@@ -116,6 +116,5 @@ UI preference: Modern AgentForge-style design with dark theme.
 - `AI_INTEGRATIONS_GEMINI_API_KEY`: Gemini API key (auto-configured via Replit AI Integrations)
 - `AI_INTEGRATIONS_GEMINI_BASE_URL`: Gemini base URL (auto-configured via Replit AI Integrations)
 - `XAI_API_KEY`: xAI API key for Grok image generation (required for image features)
-- `SUPABASE_URL`: Supabase project URL
-- `SUPABASE_KEY`: Supabase API key
+- `DATABASE_URL`: Replit PostgreSQL database URL (auto-configured)
 - `DEFAULT_AGENT_NAME`: Optional default agent name for auto-loading

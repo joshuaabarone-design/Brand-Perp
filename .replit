@@ -9,7 +9,7 @@ deploymentTarget = "autoscale"
 run = ["sh", "-c", "streamlit run branding_agent.py --server.port 5000"]
 
 [agent]
-integrations = ["python_openai_ai_integrations:1.0.0", "python_gemini_ai_integrations:1.0.0"]
+integrations = ["python_openai_ai_integrations:1.0.0", "python_gemini_ai_integrations:1.0.0", "streamlit_database:1.0.0"]
 
 [workflows]
 runButton = "Project"
@@ -78,10 +78,6 @@ externalPort = 5000
 [[ports]]
 localPort = 42399
 externalPort = 3001
-
-[[ports]]
-localPort = 42973
-externalPort = 6800
 
 [userenv]
 
