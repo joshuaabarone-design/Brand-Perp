@@ -1043,6 +1043,298 @@ def delete_brand_guidelines(db_engine, guideline_id: int) -> bool:
         st.error(f"Failed to delete guidelines: {str(e)}")
         return False
 
+# Team Management Functions
+def create_team(db_engine, team_name: str) -> Optional[int]:
+    """Create a new team and add the creator as owner"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            st.error("You must be logged in to create a team.")
+            return None
+        
+        user_id = current_user['id']
+        user_name = current_user.get('name', '')
+        
+        with db_engine.connect() as conn:
+            # Create the team
+            result = conn.execute(
+                text("""
+                    INSERT INTO teams (name, created_by)
+                    VALUES (:name, :created_by)
+                    RETURNING id
+                """),
+                {'name': team_name, 'created_by': user_id}
+            )
+            team_id = result.fetchone()[0]
+            
+            # Add creator as owner
+            conn.execute(
+                text("""
+                    INSERT INTO team_members (team_id, user_id, user_name, role)
+                    VALUES (:team_id, :user_id, :user_name, 'owner')
+                """),
+                {'team_id': team_id, 'user_id': user_id, 'user_name': user_name}
+            )
+            conn.commit()
+            return team_id
+    except Exception as e:
+        st.error(f"Failed to create team: {str(e)}")
+        return None
+
+def add_team_member(db_engine, team_id: int, member_user_id: str, member_name: str = '', role: str = 'member') -> bool:
+    """Add a member to a team"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return False
+        
+        # Check if current user is team owner
+        with db_engine.connect() as conn:
+            owner_check = conn.execute(
+                text("""
+                    SELECT role FROM team_members 
+                    WHERE team_id = :team_id AND user_id = :user_id AND role = 'owner'
+                """),
+                {'team_id': team_id, 'user_id': current_user['id']}
+            ).fetchone()
+            
+            if not owner_check:
+                st.error("Only team owners can add members.")
+                return False
+            
+            # Add the member
+            conn.execute(
+                text("""
+                    INSERT INTO team_members (team_id, user_id, user_name, role)
+                    VALUES (:team_id, :user_id, :user_name, :role)
+                    ON CONFLICT (team_id, user_id) DO UPDATE SET role = :role, user_name = :user_name
+                """),
+                {'team_id': team_id, 'user_id': member_user_id, 'user_name': member_name, 'role': role}
+            )
+            conn.commit()
+            return True
+    except Exception as e:
+        st.error(f"Failed to add team member: {str(e)}")
+        return False
+
+def remove_team_member(db_engine, team_id: int, member_user_id: str) -> bool:
+    """Remove a member from a team"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return False
+        
+        with db_engine.connect() as conn:
+            # Check if current user is team owner
+            owner_check = conn.execute(
+                text("""
+                    SELECT role FROM team_members 
+                    WHERE team_id = :team_id AND user_id = :user_id AND role = 'owner'
+                """),
+                {'team_id': team_id, 'user_id': current_user['id']}
+            ).fetchone()
+            
+            if not owner_check:
+                st.error("Only team owners can remove members.")
+                return False
+            
+            # Don't allow removing self if owner
+            if member_user_id == current_user['id']:
+                st.error("Team owners cannot remove themselves.")
+                return False
+            
+            conn.execute(
+                text("DELETE FROM team_members WHERE team_id = :team_id AND user_id = :user_id"),
+                {'team_id': team_id, 'user_id': member_user_id}
+            )
+            conn.commit()
+            return True
+    except Exception as e:
+        st.error(f"Failed to remove team member: {str(e)}")
+        return False
+
+def list_user_teams(db_engine) -> List[Dict[str, Any]]:
+    """List all teams the current user belongs to"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return []
+        
+        user_id = current_user['id']
+        
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT t.id, t.name, t.created_by, t.created_at, tm.role
+                    FROM teams t
+                    JOIN team_members tm ON t.id = tm.team_id
+                    WHERE tm.user_id = :user_id
+                    ORDER BY t.created_at DESC
+                """),
+                {'user_id': user_id}
+            )
+            
+            teams = []
+            for row in result:
+                teams.append({
+                    'id': row[0],
+                    'name': row[1],
+                    'created_by': row[2],
+                    'created_at': str(row[3]) if row[3] else None,
+                    'role': row[4]
+                })
+            return teams
+    except Exception as e:
+        print(f"Error listing teams: {str(e)}")
+        return []
+
+def get_team_members(db_engine, team_id: int) -> List[Dict[str, Any]]:
+    """Get all members of a team"""
+    try:
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT tm.user_id, tm.user_name, tm.role, tm.joined_at, u.profile_image
+                    FROM team_members tm
+                    LEFT JOIN users u ON tm.user_id = u.id
+                    WHERE tm.team_id = :team_id
+                    ORDER BY tm.role DESC, tm.joined_at ASC
+                """),
+                {'team_id': team_id}
+            )
+            
+            members = []
+            for row in result:
+                members.append({
+                    'user_id': row[0],
+                    'name': row[1] or 'Unknown',
+                    'role': row[2],
+                    'joined_at': str(row[3]) if row[3] else None,
+                    'profile_image': row[4]
+                })
+            return members
+    except Exception as e:
+        print(f"Error getting team members: {str(e)}")
+        return []
+
+def save_brand_guidelines_to_team(db_engine, name: str, guidelines: Dict, team_id: int) -> bool:
+    """Save brand guidelines for a team"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            st.error("You must be logged in to save guidelines.")
+            return False
+        
+        user_id = current_user['id']
+        
+        # Verify user is a team member
+        with db_engine.connect() as conn:
+            member_check = conn.execute(
+                text("SELECT user_id FROM team_members WHERE team_id = :team_id AND user_id = :user_id"),
+                {'team_id': team_id, 'user_id': user_id}
+            ).fetchone()
+            
+            if not member_check:
+                st.error("You must be a team member to save team guidelines.")
+                return False
+            
+            # Get brand info from session
+            brand_info = st.session_state.get('brand_profile', {})
+            
+            conn.execute(
+                text("""
+                    INSERT INTO brand_guidelines (user_id, name, guidelines, brand_info, team_id)
+                    VALUES (:user_id, :name, :guidelines, :brand_info, :team_id)
+                """),
+                {
+                    'user_id': user_id,
+                    'name': name,
+                    'guidelines': json.dumps(guidelines),
+                    'brand_info': json.dumps(brand_info),
+                    'team_id': team_id
+                }
+            )
+            conn.commit()
+        return True
+    except Exception as e:
+        st.error(f"Failed to save team guidelines: {str(e)}")
+        return False
+
+def load_team_brand_guidelines(db_engine, team_id: int) -> List[Dict[str, Any]]:
+    """Load all brand guidelines for a team"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return []
+        
+        user_id = current_user['id']
+        
+        # Verify user is a team member
+        with db_engine.connect() as conn:
+            member_check = conn.execute(
+                text("SELECT user_id FROM team_members WHERE team_id = :team_id AND user_id = :user_id"),
+                {'team_id': team_id, 'user_id': user_id}
+            ).fetchone()
+            
+            if not member_check:
+                return []
+            
+            result = conn.execute(
+                text("""
+                    SELECT bg.id, bg.name, bg.guidelines, bg.brand_info, bg.created_at, bg.updated_at, u.name as creator_name
+                    FROM brand_guidelines bg
+                    LEFT JOIN users u ON bg.user_id = u.id
+                    WHERE bg.team_id = :team_id
+                    ORDER BY bg.updated_at DESC
+                """),
+                {'team_id': team_id}
+            )
+            
+            guidelines_list = []
+            for row in result:
+                guidelines_list.append({
+                    'id': row[0],
+                    'name': row[1],
+                    'guidelines': row[2] if isinstance(row[2], dict) else json.loads(row[2]) if row[2] else {},
+                    'brand_info': row[3] if isinstance(row[3], dict) else json.loads(row[3]) if row[3] else {},
+                    'created_at': str(row[4]) if row[4] else None,
+                    'updated_at': str(row[5]) if row[5] else None,
+                    'creator_name': row[6] or 'Unknown'
+                })
+            return guidelines_list
+    except Exception as e:
+        print(f"Error loading team guidelines: {str(e)}")
+        return []
+
+def delete_team(db_engine, team_id: int) -> bool:
+    """Delete a team (only owner can delete)"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return False
+        
+        with db_engine.connect() as conn:
+            # Check if current user is team owner
+            owner_check = conn.execute(
+                text("""
+                    SELECT role FROM team_members 
+                    WHERE team_id = :team_id AND user_id = :user_id AND role = 'owner'
+                """),
+                {'team_id': team_id, 'user_id': current_user['id']}
+            ).fetchone()
+            
+            if not owner_check:
+                st.error("Only team owners can delete teams.")
+                return False
+            
+            # Delete the team (cascade will handle members)
+            conn.execute(text("DELETE FROM teams WHERE id = :id"), {'id': team_id})
+            conn.commit()
+            return True
+    except Exception as e:
+        st.error(f"Failed to delete team: {str(e)}")
+        return False
+
 def list_user_agents(db_engine) -> List[Dict[str, Any]]:
     """List all agents created by the current user"""
     try:
@@ -1346,11 +1638,12 @@ def main():
         """, unsafe_allow_html=True)
     
     # Main tabs - NEW WORKFLOW
-    tab1, tab2, tab3, tab4 = st.tabs([
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
         "📝 Brand Setup", 
         "🔍 Analyze", 
         "📋 Guidelines",
-        "🔄 Evolve"
+        "🔄 Evolve",
+        "👥 Teams"
     ])
     
     # TAB 1: Brand Setup
@@ -1912,6 +2205,138 @@ Provide the updated guidelines in the same format as the current guidelines, inc
                     if st.button("🗑️ Clear Conversation", use_container_width=True):
                         st.session_state.chat_history = []
                         st.rerun()
+    
+    # TAB 5: Teams
+    with tab5:
+        st.markdown("### Team Collaboration")
+        st.markdown('<p style="color: #94a3b8;">Work together with your team on brand guidelines</p>', unsafe_allow_html=True)
+        
+        if not st.session_state.get('current_user'):
+            st.warning("Please sign in to use team features.")
+            render_replit_auth_button()
+        else:
+            # Get user's teams
+            user_teams = list_user_teams(db_engine) if db_engine else []
+            
+            # Create Team Section
+            st.markdown("#### Create a New Team")
+            with st.form("create_team_form"):
+                new_team_name = st.text_input("Team Name", placeholder="e.g., Marketing Team")
+                create_submitted = st.form_submit_button("Create Team", use_container_width=True)
+                
+                if create_submitted and new_team_name:
+                    team_id = create_team(db_engine, new_team_name)
+                    if team_id:
+                        st.success(f"Team '{new_team_name}' created!")
+                        st.rerun()
+            
+            st.markdown("---")
+            
+            # Your Teams Section
+            st.markdown("#### Your Teams")
+            
+            if not user_teams:
+                st.info("You're not part of any teams yet. Create one above!")
+            else:
+                for team in user_teams:
+                    with st.expander(f"{'👑' if team['role'] == 'owner' else '👤'} {team['name']} ({team['role'].capitalize()})"):
+                        team_id = team['id']
+                        members = get_team_members(db_engine, team_id)
+                        
+                        # Show team members
+                        st.markdown("**Team Members:**")
+                        for member in members:
+                            role_icon = "👑" if member['role'] == 'owner' else "👤"
+                            st.markdown(f"- {role_icon} {member['name']} ({member['role']})")
+                        
+                        # Add member (owner only)
+                        if team['role'] == 'owner':
+                            st.markdown("---")
+                            st.markdown("**Add Team Member:**")
+                            col1, col2 = st.columns([3, 1])
+                            with col1:
+                                new_member_id = st.text_input(
+                                    "Member's Replit User ID",
+                                    placeholder="Enter their Replit user ID",
+                                    key=f"new_member_{team_id}"
+                                )
+                                new_member_name = st.text_input(
+                                    "Member's Name (optional)",
+                                    placeholder="Their display name",
+                                    key=f"new_member_name_{team_id}"
+                                )
+                            with col2:
+                                if st.button("Add", key=f"add_member_{team_id}", use_container_width=True):
+                                    if new_member_id:
+                                        if add_team_member(db_engine, team_id, new_member_id, new_member_name):
+                                            st.success(f"Added member!")
+                                            st.rerun()
+                                    else:
+                                        st.warning("Enter a user ID")
+                            
+                            # Remove member buttons
+                            if len(members) > 1:
+                                st.markdown("**Remove Member:**")
+                                for member in members:
+                                    if member['role'] != 'owner':
+                                        if st.button(f"Remove {member['name']}", key=f"remove_{team_id}_{member['user_id']}"):
+                                            if remove_team_member(db_engine, team_id, member['user_id']):
+                                                st.success(f"Removed {member['name']}")
+                                                st.rerun()
+                            
+                            # Delete team button
+                            st.markdown("---")
+                            if st.button("🗑️ Delete Team", key=f"delete_team_{team_id}", type="secondary"):
+                                if delete_team(db_engine, team_id):
+                                    st.success("Team deleted")
+                                    st.rerun()
+                        
+                        # Team Brand Guidelines
+                        st.markdown("---")
+                        st.markdown("**Team Brand Guidelines:**")
+                        team_guidelines = load_team_brand_guidelines(db_engine, team_id)
+                        
+                        if team_guidelines:
+                            for guideline in team_guidelines:
+                                col1, col2, col3 = st.columns([3, 1, 1])
+                                with col1:
+                                    st.markdown(f"**{guideline['name']}** by {guideline.get('creator_name', 'Unknown')}")
+                                with col2:
+                                    if st.button("Load", key=f"load_tg_{guideline['id']}"):
+                                        st.session_state.brand_guidelines = guideline['guidelines']
+                                        if guideline.get('brand_info'):
+                                            st.session_state.brand_profile = guideline['brand_info']
+                                        st.success(f"Loaded '{guideline['name']}'")
+                                        st.rerun()
+                        else:
+                            st.caption("No team guidelines saved yet.")
+                        
+                        # Save current guidelines to team
+                        if st.session_state.brand_guidelines and any(st.session_state.brand_guidelines.values()):
+                            st.markdown("**Save Current Guidelines to Team:**")
+                            col1, col2 = st.columns([3, 1])
+                            with col1:
+                                save_name = st.text_input(
+                                    "Name",
+                                    placeholder="e.g., Brand Guidelines v1",
+                                    key=f"save_team_guideline_{team_id}"
+                                )
+                            with col2:
+                                if st.button("Save", key=f"save_tg_{team_id}", use_container_width=True):
+                                    if save_name:
+                                        current_guidelines = {
+                                            'Brand Colors': st.session_state.brand_guidelines.get('Brand Colors', ''),
+                                            'Typography': st.session_state.brand_guidelines.get('Typography', ''),
+                                            'Tone & Voice': st.session_state.brand_guidelines.get('Tone & Voice', ''),
+                                            'Visual Style': st.session_state.brand_guidelines.get('Visual Style', ''),
+                                            'Logo Usage': st.session_state.brand_guidelines.get('Logo Usage', ''),
+                                            'Other Guidelines': st.session_state.brand_guidelines.get('Other Guidelines', '')
+                                        }
+                                        if save_brand_guidelines_to_team(db_engine, save_name, current_guidelines, team_id):
+                                            st.success(f"Saved to team!")
+                                            st.rerun()
+                                    else:
+                                        st.warning("Enter a name first")
 
 if __name__ == "__main__":
     main()
