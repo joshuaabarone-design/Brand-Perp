@@ -560,7 +560,7 @@ def init_object_storage():
         print(f"Object Storage initialization failed: {e}")
         return None
 
-def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
+def fetch_agent_from_agentforge(agent_id: int = 4, storage_client=None) -> Optional[Dict[str, Any]]:
     """Fetch agent configuration from AgentForge via Object Storage or HTTP API"""
     
     # Try Object Storage client first (requires AGENTFORGE_STORAGE_TOKEN for cross-app access)
@@ -643,7 +643,7 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
     
     return None
 
-def refresh_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
+def refresh_agent_from_agentforge(agent_id: int = 4, storage_client=None) -> Optional[Dict[str, Any]]:
     """Force refresh agent from AgentForge"""
     agent = fetch_agent_from_agentforge(agent_id, storage_client)
     if agent:
@@ -1608,7 +1608,7 @@ def render_sidebar(db_engine, agent):
         storage_client = st.session_state.get('storage_client')
         if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
             with st.spinner("Fetching agent from AgentForge..."):
-                refreshed = refresh_agent_from_agentforge(agent_id=2, storage_client=storage_client)
+                refreshed = refresh_agent_from_agentforge(agent_id=4, storage_client=storage_client)
                 if refreshed:
                     st.success(f"Agent '{refreshed.get('name', 'Agent')}' updated from AgentForge!")
                     st.session_state.chat_history = []
@@ -1715,8 +1715,8 @@ def main():
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = None
         
-        # Fetch agent from AgentForge via Object Storage or HTTP API (agent ID 2)
-        agent = fetch_agent_from_agentforge(agent_id=2, storage_client=storage_client)
+        # Fetch agent from AgentForge via Object Storage or HTTP API (NeuroSemiotic Brand Architect - ID 4)
+        agent = fetch_agent_from_agentforge(agent_id=4, storage_client=storage_client)
         
         # Fallback to default agent if not found in AgentForge
         if not agent:
