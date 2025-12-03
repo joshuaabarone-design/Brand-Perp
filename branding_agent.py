@@ -552,8 +552,10 @@ def init_object_storage():
         return None
     
     try:
-        # Use the default bucket (shared with AgentForge)
-        client = ObjectStorageClient()
+        # Use AgentForge's shared bucket
+        bucket_id = os.environ.get("AGENTFORGE_BUCKET_ID", "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336")
+        client = ObjectStorageClient(bucket_id=bucket_id)
+        print(f"Connected to AgentForge Object Storage bucket")
         return client
     except Exception as e:
         print(f"Object Storage initialization failed: {e}")
@@ -565,10 +567,24 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
     # Try Object Storage first
     if storage_client:
         try:
-            # AgentForge stores agents as JSON files
-            agent_filename = f"agents/agent_{agent_id}.json"
+            # Try different file paths - AgentForge may store agents in public folder
+            possible_paths = [
+                f"public/agents/agent_{agent_id}.json",
+                f"agents/agent_{agent_id}.json",
+                f"public/agent_{agent_id}.json",
+                f"agent_{agent_id}.json"
+            ]
             
-            if storage_client.exists(agent_filename):
+            agent_filename = None
+            for path in possible_paths:
+                try:
+                    if storage_client.exists(path):
+                        agent_filename = path
+                        break
+                except:
+                    continue
+            
+            if agent_filename and storage_client.exists(agent_filename):
                 agent_json = storage_client.download_as_text(agent_filename)
                 agent_data = json.loads(agent_json)
                 
@@ -595,7 +611,7 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
                     'source': 'agentforge'
                 }
             else:
-                print(f"Agent file {agent_filename} not found in Object Storage")
+                print(f"Agent files not found in Object Storage. Tried paths: {possible_paths}")
         except Exception as e:
             print(f"Error fetching agent from Object Storage: {e}")
     

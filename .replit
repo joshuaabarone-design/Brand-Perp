@@ -88,3 +88,4 @@ externalPort = 6800
 [userenv.shared]
 DEFAULT_AGENT_NAME = "NeuroSemiotic Brand Architect"
 AGENTFORGE_URL = "https://agent-forge-CadillacMojo.replit.app"
+AGENTFORGE_BUCKET_ID = "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336"
