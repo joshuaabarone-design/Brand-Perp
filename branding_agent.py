@@ -11,8 +11,16 @@ from google import genai
 from google.genai import types
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-# AgentForge HTTP API integration
+# AgentForge integration
 AGENTFORGE_URL = os.environ.get("AGENTFORGE_URL", "https://agent-forge-CadillacMojo.replit.app")
+
+# Try to import Object Storage for AgentForge agent sync
+try:
+    from replit.object_storage import Client as ObjectStorageClient
+    OBJECT_STORAGE_AVAILABLE = True
+except ImportError:
+    OBJECT_STORAGE_AVAILABLE = False
+    print("Object Storage not available")
 
 # Modern AgentForge-style CSS
 AGENTFORGE_STYLE = """
@@ -536,10 +544,63 @@ def get_db_session(engine):
     Session = sessionmaker(bind=engine)
     return Session()
 
-def fetch_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
-    """Fetch agent configuration from AgentForge via public HTTP API"""
+@st.cache_resource
+def init_object_storage():
+    """Initialize Replit Object Storage client for fetching agents from AgentForge"""
+    if not OBJECT_STORAGE_AVAILABLE:
+        print("Object Storage module not available")
+        return None
+    
     try:
-        # Use the simple public endpoint - no registration needed
+        # Use the default bucket (shared with AgentForge)
+        client = ObjectStorageClient()
+        return client
+    except Exception as e:
+        print(f"Object Storage initialization failed: {e}")
+        return None
+
+def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
+    """Fetch agent configuration from AgentForge via Object Storage or HTTP API"""
+    
+    # Try Object Storage first
+    if storage_client:
+        try:
+            # AgentForge stores agents as JSON files
+            agent_filename = f"agents/agent_{agent_id}.json"
+            
+            if storage_client.exists(agent_filename):
+                agent_json = storage_client.download_as_text(agent_filename)
+                agent_data = json.loads(agent_json)
+                
+                # Build system prompt from agent data
+                system_prompt = agent_data.get('description', '')
+                
+                # Add capabilities to system prompt
+                capabilities = agent_data.get('capabilities', [])
+                if capabilities:
+                    system_prompt += "\n\n## Your Capabilities:\n"
+                    for cap in capabilities:
+                        system_prompt += f"- {cap}\n"
+                
+                print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from Object Storage")
+                
+                return {
+                    'id': agent_id,
+                    'name': agent_data.get('name', 'NeuroSemiotic Brand Architect'),
+                    'document_name': 'AgentForge',
+                    'system_prompt': system_prompt,
+                    'role': agent_data.get('role', ''),
+                    'capabilities': capabilities,
+                    'input_schema': [],
+                    'source': 'agentforge'
+                }
+            else:
+                print(f"Agent file {agent_filename} not found in Object Storage")
+        except Exception as e:
+            print(f"Error fetching agent from Object Storage: {e}")
+    
+    # Fallback to HTTP API
+    try:
         api_url = f"{AGENTFORGE_URL}/api/agents/{agent_id}/public"
         response = requests.get(api_url, timeout=10)
         
@@ -556,7 +617,7 @@ def fetch_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
                 for cap in capabilities:
                     system_prompt += f"- {cap}\n"
             
-            print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from AgentForge")
+            print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from AgentForge API")
             
             return {
                 'id': agent_id,
@@ -579,9 +640,9 @@ def fetch_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
     
     return None
 
-def refresh_agent_from_agentforge(agent_id: int = 2) -> Optional[Dict[str, Any]]:
-    """Force refresh agent from AgentForge HTTP API"""
-    agent = fetch_agent_from_agentforge(agent_id)
+def refresh_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
+    """Force refresh agent from AgentForge"""
+    agent = fetch_agent_from_agentforge(agent_id, storage_client)
     if agent:
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
@@ -1540,10 +1601,11 @@ def render_sidebar(db_engine, agent):
         else:
             st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
         
-        # Refresh agent button - pulls latest from AgentForge via HTTP API
+        # Refresh agent button - pulls latest from AgentForge
+        storage_client = st.session_state.get('storage_client')
         if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
             with st.spinner("Fetching agent from AgentForge..."):
-                refreshed = refresh_agent_from_agentforge(agent_id=2)
+                refreshed = refresh_agent_from_agentforge(agent_id=2, storage_client=storage_client)
                 if refreshed:
                     st.success(f"Agent '{refreshed.get('name', 'Agent')}' updated from AgentForge!")
                     st.session_state.chat_history = []
@@ -1636,17 +1698,22 @@ def main():
     gemini_client = init_gemini()
     grok_client = init_grok()
     db_engine = init_database()
+    storage_client = init_object_storage()  # For AgentForge agent sync
     
     if not gemini_client:
         st.error("Gemini AI is required for this app. Please check the configuration.")
         st.stop()
     
+    # Store storage client in session for refresh functionality
+    if 'storage_client' not in st.session_state:
+        st.session_state.storage_client = storage_client
+    
     # Initialize session state
     if 'agent' not in st.session_state or 'agent_loaded' not in st.session_state:
         agent = None
         
-        # Fetch agent from AgentForge via HTTP API (agent ID 2)
-        agent = fetch_agent_from_agentforge(agent_id=2)
+        # Fetch agent from AgentForge via Object Storage or HTTP API (agent ID 2)
+        agent = fetch_agent_from_agentforge(agent_id=2, storage_client=storage_client)
         
         # Fallback to default agent if not found in AgentForge
         if not agent:
