@@ -375,7 +375,8 @@ def get_replit_user() -> Optional[Dict[str, str]]:
                     'name': user_name,
                     'roles': user_roles,
                     'profile_image': headers.get('X-Replit-User-Profile-Image', ''),
-                    'url': headers.get('X-Replit-User-Url', '')
+                    'url': headers.get('X-Replit-User-Url', ''),
+                    'auth_type': 'replit'
                 }
     except Exception as e:
         pass
@@ -393,6 +394,104 @@ def render_replit_auth_button():
     </div>
     """
     components.html(auth_html, height=60)
+
+# Supabase Auth helper functions
+def supabase_sign_up(supabase: Client, email: str, password: str) -> Optional[Dict]:
+    """Sign up a new user with email/password via Supabase Auth"""
+    try:
+        response = supabase.auth.sign_up({
+            "email": email,
+            "password": password
+        })
+        if response.user:
+            return {
+                'id': response.user.id,
+                'name': email.split('@')[0],
+                'email': email,
+                'auth_type': 'supabase'
+            }
+    except Exception as e:
+        error_msg = str(e)
+        if "already registered" in error_msg.lower():
+            st.error("This email is already registered. Please sign in instead.")
+        else:
+            st.error(f"Sign up failed: {error_msg}")
+    return None
+
+def supabase_sign_in(supabase: Client, email: str, password: str) -> Optional[Dict]:
+    """Sign in a user with email/password via Supabase Auth"""
+    try:
+        response = supabase.auth.sign_in_with_password({
+            "email": email,
+            "password": password
+        })
+        if response.user:
+            return {
+                'id': response.user.id,
+                'name': email.split('@')[0],
+                'email': email,
+                'auth_type': 'supabase'
+            }
+    except Exception as e:
+        error_msg = str(e)
+        if "invalid" in error_msg.lower():
+            st.error("Invalid email or password.")
+        else:
+            st.error(f"Sign in failed: {error_msg}")
+    return None
+
+def supabase_sign_out(supabase: Client) -> bool:
+    """Sign out the current user"""
+    try:
+        supabase.auth.sign_out()
+        return True
+    except Exception as e:
+        st.error(f"Sign out failed: {e}")
+        return False
+
+def render_supabase_auth_form(supabase: Client):
+    """Render email/password auth form for external users"""
+    if 'auth_mode' not in st.session_state:
+        st.session_state.auth_mode = 'signin'
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("Sign In", use_container_width=True, 
+                     type="primary" if st.session_state.auth_mode == 'signin' else "secondary"):
+            st.session_state.auth_mode = 'signin'
+            st.rerun()
+    with col2:
+        if st.button("Sign Up", use_container_width=True,
+                     type="primary" if st.session_state.auth_mode == 'signup' else "secondary"):
+            st.session_state.auth_mode = 'signup'
+            st.rerun()
+    
+    email = st.text_input("Email", key="auth_email", placeholder="you@example.com")
+    password = st.text_input("Password", type="password", key="auth_password", placeholder="••••••••")
+    
+    if st.session_state.auth_mode == 'signup':
+        if st.button("Create Account", use_container_width=True, type="primary"):
+            if email and password:
+                if len(password) < 6:
+                    st.error("Password must be at least 6 characters.")
+                else:
+                    user = supabase_sign_up(supabase, email, password)
+                    if user:
+                        st.session_state.current_user = user
+                        st.success("Account created! You're now signed in.")
+                        st.rerun()
+            else:
+                st.warning("Please enter email and password.")
+    else:
+        if st.button("Sign In", use_container_width=True, type="primary", key="signin_btn"):
+            if email and password:
+                user = supabase_sign_in(supabase, email, password)
+                if user:
+                    st.session_state.current_user = user
+                    st.success(f"Welcome back, {user['name']}!")
+                    st.rerun()
+            else:
+                st.warning("Please enter email and password.")
 
 st.set_page_config(
     page_title="Brand Forge AI",
@@ -1104,10 +1203,29 @@ def render_sidebar(supabase, agent):
                 if 'agent' in st.session_state:
                     del st.session_state.agent
                 st.rerun()
+        elif st.session_state.get('current_user') and st.session_state.current_user.get('auth_type') == 'supabase':
+            user = st.session_state.current_user
+            st.success(f"Signed in as {user.get('name', user.get('email', 'User'))}")
+            if st.button("Sign Out", use_container_width=True):
+                if supabase and supabase_sign_out(supabase):
+                    st.session_state.current_user = None
+                    if 'agent_loaded' in st.session_state:
+                        del st.session_state.agent_loaded
+                    if 'agent' in st.session_state:
+                        del st.session_state.agent
+                    st.rerun()
         else:
             st.session_state.current_user = None
             st.markdown('<p style="color: #94a3b8; font-size: 0.875rem;">Sign in to save your work</p>', unsafe_allow_html=True)
-            render_replit_auth_button()
+            
+            with st.expander("Replit Account", expanded=False):
+                st.caption("Use your Replit account")
+                render_replit_auth_button()
+            
+            if supabase:
+                with st.expander("Email & Password", expanded=True):
+                    st.caption("Sign in or create an account")
+                    render_supabase_auth_form(supabase)
         
         # Agent selection (if logged in)
         if supabase and st.session_state.get('current_user'):

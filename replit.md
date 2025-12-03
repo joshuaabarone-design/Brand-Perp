@@ -20,6 +20,11 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Guidelines Export**: Export as Markdown or Text files
 - **Database Persistence**: Save guidelines to Supabase
 
+**Dec 3, 2025 Updates**:
+- Added dual authentication: Replit Auth + Supabase Auth (email/password)
+- External users can now sign up and sign in outside of Replit
+- Increased image analysis limit from 3 to 15 images with slider control
+
 **Previous Changes (Nov 26, 2025)**:
 - AI Model Switch: Gemini (chat/guidelines) + Grok (vision/image generation)
 - Modern AgentForge-style dark theme UI
