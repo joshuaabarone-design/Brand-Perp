@@ -79,7 +79,12 @@ externalPort = 5000
 localPort = 42399
 externalPort = 3001
 
+[[ports]]
+localPort = 43063
+externalPort = 6800
+
 [userenv]
 
 [userenv.shared]
 DEFAULT_AGENT_NAME = "NeuroSemiotic Brand Architect"
+AGENTFORGE_URL = "https://agent-forge-CadillacMojo.replit.app"
