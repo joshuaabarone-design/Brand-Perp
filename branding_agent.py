@@ -535,14 +535,16 @@ def get_db_session(engine):
     Session = sessionmaker(bind=engine)
     return Session()
 
+@st.cache_resource
 def init_object_storage():
     """Initialize Replit Object Storage client for fetching agents from AgentForge"""
     try:
+        # Use DEFAULT_OBJECT_STORAGE_BUCKET_ID if available (shared bucket with AgentForge)
         bucket_id = os.environ.get("DEFAULT_OBJECT_STORAGE_BUCKET_ID")
         if bucket_id:
             return ObjectStorageClient(bucket_id=bucket_id)
         else:
-            # Try default bucket
+            # Use default bucket for this repl
             return ObjectStorageClient()
     except Exception as e:
         print(f"Object Storage initialization failed: {e}")
