@@ -562,31 +562,24 @@ def init_object_storage():
         return None
 
 def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optional[Dict[str, Any]]:
-    """Fetch agent configuration from AgentForge via Object Storage or HTTP API"""
+    """Fetch agent configuration from AgentForge via direct GCS URL, Object Storage, or HTTP API"""
     
-    # Try Object Storage first
-    if storage_client:
+    # AgentForge bucket ID for direct GCS access
+    bucket_id = os.environ.get("AGENTFORGE_BUCKET_ID", "replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336")
+    
+    # Try direct GCS URL first (most reliable method)
+    gcs_paths = [
+        f"https://storage.googleapis.com/{bucket_id}/public/agents/agent_{agent_id}.json",
+        f"https://storage.googleapis.com/{bucket_id}/agents/agent_{agent_id}.json",
+        f"https://storage.googleapis.com/{bucket_id}/public/agent_{agent_id}.json",
+        f"https://storage.googleapis.com/{bucket_id}/agent_{agent_id}.json"
+    ]
+    
+    for gcs_url in gcs_paths:
         try:
-            # Try different file paths - AgentForge may store agents in public folder
-            possible_paths = [
-                f"public/agents/agent_{agent_id}.json",
-                f"agents/agent_{agent_id}.json",
-                f"public/agent_{agent_id}.json",
-                f"agent_{agent_id}.json"
-            ]
-            
-            agent_filename = None
-            for path in possible_paths:
-                try:
-                    if storage_client.exists(path):
-                        agent_filename = path
-                        break
-                except:
-                    continue
-            
-            if agent_filename and storage_client.exists(agent_filename):
-                agent_json = storage_client.download_as_text(agent_filename)
-                agent_data = json.loads(agent_json)
+            response = requests.get(gcs_url, timeout=10)
+            if response.status_code == 200:
+                agent_data = response.json()
                 
                 # Build system prompt from agent data
                 system_prompt = agent_data.get('description', '')
@@ -598,7 +591,7 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
                     for cap in capabilities:
                         system_prompt += f"- {cap}\n"
                 
-                print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from Object Storage")
+                print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from GCS: {gcs_url}")
                 
                 return {
                     'id': agent_id,
@@ -610,8 +603,50 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
                     'input_schema': [],
                     'source': 'agentforge'
                 }
-            else:
-                print(f"Agent files not found in Object Storage. Tried paths: {possible_paths}")
+        except Exception as e:
+            continue
+    
+    print(f"Agent not found via GCS. Tried paths: {gcs_paths}")
+    
+    # Fallback to Object Storage client
+    if storage_client:
+        try:
+            possible_paths = [
+                f"public/agents/agent_{agent_id}.json",
+                f"agents/agent_{agent_id}.json",
+                f"public/agent_{agent_id}.json",
+                f"agent_{agent_id}.json"
+            ]
+            
+            for path in possible_paths:
+                try:
+                    if storage_client.exists(path):
+                        agent_json = storage_client.download_as_text(path)
+                        agent_data = json.loads(agent_json)
+                        
+                        system_prompt = agent_data.get('description', '')
+                        capabilities = agent_data.get('capabilities', [])
+                        if capabilities:
+                            system_prompt += "\n\n## Your Capabilities:\n"
+                            for cap in capabilities:
+                                system_prompt += f"- {cap}\n"
+                        
+                        print(f"Successfully loaded agent '{agent_data.get('name', 'Unknown')}' from Object Storage")
+                        
+                        return {
+                            'id': agent_id,
+                            'name': agent_data.get('name', 'NeuroSemiotic Brand Architect'),
+                            'document_name': 'AgentForge',
+                            'system_prompt': system_prompt,
+                            'role': agent_data.get('role', ''),
+                            'capabilities': capabilities,
+                            'input_schema': [],
+                            'source': 'agentforge'
+                        }
+                except:
+                    continue
+            
+            print(f"Agent files not found in Object Storage. Tried paths: {possible_paths}")
         except Exception as e:
             print(f"Error fetching agent from Object Storage: {e}")
     
@@ -623,10 +658,7 @@ def fetch_agent_from_agentforge(agent_id: int = 2, storage_client=None) -> Optio
         if response.status_code == 200:
             agent_data = response.json()
             
-            # Build system prompt from agent data
             system_prompt = agent_data.get('description', '')
-            
-            # Add capabilities to system prompt
             capabilities = agent_data.get('capabilities', [])
             if capabilities:
                 system_prompt += "\n\n## Your Capabilities:\n"
