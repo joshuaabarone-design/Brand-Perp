@@ -4,6 +4,7 @@ import os
 import base64
 import json
 import requests
+import re
 from datetime import datetime
 from openai import OpenAI
 from typing import Dict, List, Optional, Any
@@ -11,6 +12,8 @@ from google import genai
 from google.genai import types
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from bs4 import BeautifulSoup
+from urllib.parse import urljoin, urlparse
 # AgentForge integration
 AGENTFORGE_URL = os.environ.get("AGENTFORGE_URL", "https://agent-forge-CadillacMojo.replit.app")
 
@@ -810,6 +813,128 @@ Generated with Brand Forge AI - Your AI Branding Partner
 """
     
     return content
+
+def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
+    """Scrape brand inspiration from a website - extracts images, colors, and brand elements"""
+    result = {
+        'url': url,
+        'images': [],
+        'colors': [],
+        'brand_elements': {},
+        'error': None
+    }
+    
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+        }
+        
+        response = requests.get(url, headers=headers, timeout=15)
+        response.raise_for_status()
+        
+        soup = BeautifulSoup(response.text, 'lxml')
+        
+        parsed_url = urlparse(url)
+        base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
+        
+        title = soup.find('title')
+        result['brand_elements']['title'] = title.get_text().strip() if title else ''
+        
+        meta_desc = soup.find('meta', attrs={'name': 'description'})
+        if meta_desc:
+            result['brand_elements']['description'] = meta_desc.get('content', '')
+        
+        og_image = soup.find('meta', property='og:image')
+        if og_image:
+            result['brand_elements']['og_image'] = og_image.get('content', '')
+        
+        images_found = []
+        
+        for img in soup.find_all('img', src=True)[:max_images * 2]:
+            src = img.get('src', '')
+            alt = img.get('alt', '')
+            
+            if not src or 'data:' in src or 'tracking' in src.lower() or 'pixel' in src.lower():
+                continue
+            
+            if src.startswith('//'):
+                src = 'https:' + src
+            elif src.startswith('/'):
+                src = urljoin(base_url, src)
+            elif not src.startswith('http'):
+                src = urljoin(url, src)
+            
+            if any(ext in src.lower() for ext in ['.svg', '.gif', '.ico']):
+                continue
+                
+            images_found.append({
+                'url': src,
+                'alt': alt
+            })
+        
+        result['images'] = images_found[:max_images]
+        
+        colors = set()
+        
+        style_tags = soup.find_all('style')
+        for style in style_tags:
+            if style.string:
+                hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style.string)
+                colors.update(hex_colors)
+        
+        for tag in soup.find_all(style=True):
+            style = tag.get('style', '')
+            hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style)
+            colors.update(hex_colors)
+        
+        result['colors'] = list(colors)[:10]
+        
+        logo_candidates = []
+        for img in soup.find_all('img'):
+            src = img.get('src', '').lower()
+            alt = img.get('alt', '').lower()
+            class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
+            
+            if any(term in src or term in alt or term in class_name for term in ['logo', 'brand', 'header-img']):
+                logo_src = img.get('src', '')
+                if logo_src.startswith('//'):
+                    logo_src = 'https:' + logo_src
+                elif logo_src.startswith('/'):
+                    logo_src = urljoin(base_url, logo_src)
+                elif not logo_src.startswith('http'):
+                    logo_src = urljoin(url, logo_src)
+                logo_candidates.append(logo_src)
+        
+        if logo_candidates:
+            result['brand_elements']['logo_url'] = logo_candidates[0]
+            
+    except requests.exceptions.Timeout:
+        result['error'] = "Website took too long to respond. Please try a different URL."
+    except requests.exceptions.RequestException as e:
+        result['error'] = f"Could not access the website: {str(e)}"
+    except Exception as e:
+        result['error'] = f"Error scraping website: {str(e)}"
+    
+    return result
+
+def download_inspiration_image(url: str) -> Optional[str]:
+    """Download an image from URL and return as base64 data URI"""
+    try:
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+        response = requests.get(url, headers=headers, timeout=10)
+        response.raise_for_status()
+        
+        content_type = response.headers.get('Content-Type', 'image/png')
+        if 'image' not in content_type:
+            content_type = 'image/png'
+        
+        image_base64 = base64.b64encode(response.content).decode('utf-8')
+        return f"data:{content_type};base64,{image_base64}"
+    except Exception as e:
+        print(f"Error downloading image {url}: {e}")
+        return None
 
 def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     """Render dynamic input form based on schema"""
@@ -1767,6 +1892,12 @@ def main():
     if 'uploaded_brand_images' not in st.session_state:
         st.session_state.uploaded_brand_images = []
     
+    if 'inspiration_images' not in st.session_state:
+        st.session_state.inspiration_images = []
+    
+    if 'scraped_brand_data' not in st.session_state:
+        st.session_state.scraped_brand_data = []
+    
     agent = st.session_state.agent
     
     # Render sidebar
@@ -1878,6 +2009,83 @@ def main():
                 st.rerun()
         
         st.markdown("---")
+        st.markdown("### 🌐 Brand Inspiration URLs")
+        st.markdown('<p style="color: #94a3b8;">Add URLs of brands you admire for visual inspiration. We\'ll scrape images and colors to guide your brand evolution.</p>', unsafe_allow_html=True)
+        
+        col_url, col_btn = st.columns([3, 1])
+        with col_url:
+            inspiration_url = st.text_input(
+                "Website URL",
+                placeholder="e.g., https://apple.com, https://nike.com",
+                key="inspiration_url_input",
+                label_visibility="collapsed"
+            )
+        with col_btn:
+            scrape_clicked = st.button("🔍 Scrape", key="scrape_inspiration", use_container_width=True)
+        
+        if scrape_clicked and inspiration_url:
+            if not inspiration_url.startswith('http'):
+                inspiration_url = 'https://' + inspiration_url
+            
+            with st.spinner(f"Scraping inspiration from {inspiration_url}..."):
+                scraped_data = scrape_brand_inspiration(inspiration_url, max_images=8)
+                
+                if scraped_data.get('error'):
+                    st.error(scraped_data['error'])
+                else:
+                    st.session_state.scraped_brand_data.append(scraped_data)
+                    
+                    downloaded_count = 0
+                    for img_info in scraped_data.get('images', [])[:6]:
+                        img_data = download_inspiration_image(img_info['url'])
+                        if img_data:
+                            st.session_state.inspiration_images.append({
+                                'data': img_data,
+                                'name': img_info.get('alt', 'Inspiration'),
+                                'source': scraped_data.get('brand_elements', {}).get('title', inspiration_url)
+                            })
+                            downloaded_count += 1
+                    
+                    if downloaded_count > 0:
+                        st.success(f"Found {downloaded_count} inspiration images from {scraped_data.get('brand_elements', {}).get('title', 'website')}!")
+                    else:
+                        st.warning("No downloadable images found. Try a different URL.")
+                    
+                    st.rerun()
+        
+        if st.session_state.inspiration_images:
+            st.markdown("**Inspiration Images:**")
+            cols = st.columns(min(len(st.session_state.inspiration_images), 4))
+            for idx, img_data in enumerate(st.session_state.inspiration_images):
+                with cols[idx % 4]:
+                    st.image(img_data['data'], caption=f"{img_data.get('name', '')} ({img_data.get('source', '')})", use_container_width=True)
+            
+            col_clear, col_info = st.columns(2)
+            with col_clear:
+                if st.button("🗑️ Clear Inspiration Images", key="clear_inspiration"):
+                    st.session_state.inspiration_images = []
+                    st.session_state.scraped_brand_data = []
+                    st.rerun()
+            with col_info:
+                st.caption(f"{len(st.session_state.inspiration_images)} images from {len(st.session_state.scraped_brand_data)} source(s)")
+        
+        if st.session_state.scraped_brand_data:
+            with st.expander("🎨 Extracted Colors from Inspiration Sites"):
+                all_colors = []
+                for data in st.session_state.scraped_brand_data:
+                    all_colors.extend(data.get('colors', []))
+                unique_colors = list(set(all_colors))[:12]
+                
+                if unique_colors:
+                    color_html = '<div style="display: flex; flex-wrap: wrap; gap: 8px;">'
+                    for color in unique_colors:
+                        color_html += f'<div style="width: 40px; height: 40px; background: {color}; border-radius: 8px; border: 1px solid #475569;" title="{color}"></div>'
+                    color_html += '</div>'
+                    st.markdown(color_html, unsafe_allow_html=True)
+                else:
+                    st.caption("No colors extracted yet")
+        
+        st.markdown("---")
         
         col1, col2 = st.columns(2)
         
@@ -1915,6 +2123,8 @@ def main():
                 st.session_state.brand_analysis = ""
                 st.session_state.brand_guidelines = {}
                 st.session_state.uploaded_brand_images = []
+                st.session_state.inspiration_images = []
+                st.session_state.scraped_brand_data = []
                 st.session_state.chat_history = []
                 st.rerun()
     
