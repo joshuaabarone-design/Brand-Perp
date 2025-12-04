@@ -20,6 +20,16 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Guidelines Export**: Export as Markdown or Text files
 - **Database Persistence**: Save guidelines to Supabase
 
+**Dec 4, 2025 Updates**:
+- **Brand Inspiration URL Scraping**: Added ability to scrape brand inspiration from website URLs
+  - Enter URLs of brands you admire (e.g., apple.com, nike.com)
+  - Automatically extracts images, colors, and brand elements
+  - Displays scraped images and color palettes in Brand Setup tab
+  - Inspiration data is integrated into brand analysis prompts
+  - Uses BeautifulSoup with html.parser for robust HTML parsing
+- **Improved Guidelines Generation**: Added retry logic (up to 3 attempts) for JSON parsing errors
+- **Increased token limits**: Raised max_output_tokens to 8000 for more complete guidelines
+
 **Dec 3, 2025 Updates**:
 - Switched from Supabase to Replit's built-in PostgreSQL database for storage
 - Simplified authentication to Replit Auth only
