@@ -2010,48 +2010,60 @@ def main():
         
         st.markdown("---")
         st.markdown("### 🌐 Brand Inspiration URLs")
-        st.markdown('<p style="color: #94a3b8;">Add URLs of brands you admire for visual inspiration. We\'ll scrape images and colors to guide your brand evolution.</p>', unsafe_allow_html=True)
+        st.markdown('<p style="color: #94a3b8;">Add URLs of brands you admire for visual inspiration. Enter multiple URLs (one per line or comma-separated).</p>', unsafe_allow_html=True)
         
-        col_url, col_btn = st.columns([3, 1])
-        with col_url:
-            inspiration_url = st.text_input(
-                "Website URL",
-                placeholder="e.g., https://apple.com, https://nike.com",
-                key="inspiration_url_input",
-                label_visibility="collapsed"
-            )
-        with col_btn:
-            scrape_clicked = st.button("🔍 Scrape", key="scrape_inspiration", use_container_width=True)
+        inspiration_urls = st.text_area(
+            "Website URLs",
+            placeholder="Enter URLs (one per line or comma-separated):\napple.com\nnike.com\nairbnb.com",
+            height=100,
+            key="inspiration_urls_input",
+            label_visibility="collapsed"
+        )
         
-        if scrape_clicked and inspiration_url:
-            if not inspiration_url.startswith('http'):
-                inspiration_url = 'https://' + inspiration_url
+        scrape_clicked = st.button("🔍 Scrape All URLs", key="scrape_inspiration", use_container_width=True)
+        
+        if scrape_clicked and inspiration_urls:
+            raw_urls = inspiration_urls.replace(',', '\n').split('\n')
+            urls_to_scrape = [url.strip() for url in raw_urls if url.strip()]
             
-            with st.spinner(f"Scraping inspiration from {inspiration_url}..."):
-                scraped_data = scrape_brand_inspiration(inspiration_url, max_images=8)
+            if urls_to_scrape:
+                progress_bar = st.progress(0)
+                status_text = st.empty()
+                total_images = 0
                 
-                if scraped_data.get('error'):
-                    st.error(scraped_data['error'])
-                else:
-                    st.session_state.scraped_brand_data.append(scraped_data)
+                for idx, url in enumerate(urls_to_scrape):
+                    if not url.startswith('http'):
+                        url = 'https://' + url
                     
-                    downloaded_count = 0
-                    for img_info in scraped_data.get('images', [])[:6]:
-                        img_data = download_inspiration_image(img_info['url'])
-                        if img_data:
-                            st.session_state.inspiration_images.append({
-                                'data': img_data,
-                                'name': img_info.get('alt', 'Inspiration'),
-                                'source': scraped_data.get('brand_elements', {}).get('title', inspiration_url)
-                            })
-                            downloaded_count += 1
+                    status_text.text(f"Scraping {url}... ({idx + 1}/{len(urls_to_scrape)})")
+                    progress_bar.progress((idx) / len(urls_to_scrape))
                     
-                    if downloaded_count > 0:
-                        st.success(f"Found {downloaded_count} inspiration images from {scraped_data.get('brand_elements', {}).get('title', 'website')}!")
+                    scraped_data = scrape_brand_inspiration(url, max_images=6)
+                    
+                    if scraped_data.get('error'):
+                        st.warning(f"Could not scrape {url}: {scraped_data['error']}")
                     else:
-                        st.warning("No downloadable images found. Try a different URL.")
-                    
-                    st.rerun()
+                        st.session_state.scraped_brand_data.append(scraped_data)
+                        
+                        for img_info in scraped_data.get('images', [])[:4]:
+                            img_data = download_inspiration_image(img_info['url'])
+                            if img_data:
+                                st.session_state.inspiration_images.append({
+                                    'data': img_data,
+                                    'name': img_info.get('alt', 'Inspiration'),
+                                    'source': scraped_data.get('brand_elements', {}).get('title', url)
+                                })
+                                total_images += 1
+                
+                progress_bar.progress(1.0)
+                status_text.empty()
+                
+                if total_images > 0:
+                    st.success(f"Found {total_images} inspiration images from {len(urls_to_scrape)} website(s)!")
+                else:
+                    st.warning("No downloadable images found. Try different URLs.")
+                
+                st.rerun()
         
         if st.session_state.inspiration_images:
             st.markdown("**Inspiration Images:**")
