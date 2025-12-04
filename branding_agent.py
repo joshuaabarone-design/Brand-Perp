@@ -832,7 +832,7 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         response = requests.get(url, headers=headers, timeout=15)
         response.raise_for_status()
         
-        soup = BeautifulSoup(response.text, 'lxml')
+        soup = BeautifulSoup(response.text, 'html.parser')
         
         parsed_url = urlparse(url)
         base_url = f"{parsed_url.scheme}://{parsed_url.netloc}"
@@ -2158,6 +2158,14 @@ def main():
                     with cols[idx % 4]:
                         st.image(img_data['data'], use_container_width=True)
             
+            # Show inspiration images
+            if st.session_state.inspiration_images:
+                st.markdown("**Inspiration Images:**")
+                cols = st.columns(min(len(st.session_state.inspiration_images), 4))
+                for idx, img_data in enumerate(st.session_state.inspiration_images):
+                    with cols[idx % 4]:
+                        st.image(img_data['data'], caption=img_data.get('source', ''), use_container_width=True)
+            
             st.markdown("---")
             
             # Analysis options
@@ -2200,6 +2208,20 @@ def main():
                             except Exception as e:
                                 print(f"Error analyzing image: {e}")
                     
+                    # Build inspiration context
+                    inspiration_context = ""
+                    if st.session_state.scraped_brand_data:
+                        inspiration_sources = [d.get('brand_elements', {}).get('title', 'Unknown') for d in st.session_state.scraped_brand_data]
+                        inspiration_colors = []
+                        for d in st.session_state.scraped_brand_data:
+                            inspiration_colors.extend(d.get('colors', []))
+                        unique_colors = list(set(inspiration_colors))[:8]
+                        
+                        inspiration_context = f"""
+**Inspiration Sources:** {', '.join(inspiration_sources)}
+**Colors from Inspiration:** {', '.join(unique_colors) if unique_colors else 'None extracted'}
+"""
+                    
                     # Build comprehensive analysis prompt
                     depth_prompts = {
                         "Quick Analysis": "Provide a concise brand analysis with key insights.",
@@ -2217,6 +2239,7 @@ Analyze this brand and create a comprehensive brand profile:
 **Website:** {profile.get('website', 'Not provided')}
 
 {f"**Visual Asset Analysis:**{visual_analysis}" if visual_analysis else ""}
+{inspiration_context}
 
 {depth_prompts[analysis_depth]}
 
