@@ -815,12 +815,13 @@ Generated with Brand Forge AI - Your AI Branding Partner
     return content
 
 def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
-    """Scrape brand inspiration from a website - extracts images, colors, and brand elements"""
+    """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, and brand elements"""
     result = {
         'url': url,
         'images': [],
         'colors': [],
         'brand_elements': {},
+        'imagery_style': {},
         'error': None
     }
     
@@ -848,35 +849,106 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         if og_image:
             result['brand_elements']['og_image'] = og_image.get('content', '')
         
-        images_found = []
+        hero_images = []
+        lifestyle_images = []
+        product_images = []
+        background_images = []
+        general_images = []
         
-        for img in soup.find_all('img', src=True)[:max_images * 2]:
-            src = img.get('src', '')
-            alt = img.get('alt', '')
+        hero_selectors = [
+            'section.hero img', 'div.hero img', '.hero-image', '.hero-banner img',
+            'header img', '.banner img', '.jumbotron img', '.masthead img',
+            '[class*="hero"] img', '[class*="banner"] img', '[class*="featured"] img'
+        ]
+        
+        for selector in hero_selectors:
+            for img in soup.select(selector)[:3]:
+                src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
+                if src:
+                    hero_images.append({'url': src, 'alt': img.get('alt', ''), 'type': 'hero'})
+        
+        for tag in soup.find_all(style=True):
+            style = tag.get('style', '')
+            bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style)
+            for bg_url in bg_urls:
+                if any(ext in bg_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
+                    background_images.append({'url': bg_url, 'alt': 'Background', 'type': 'background'})
+        
+        style_tags = soup.find_all('style')
+        for style in style_tags:
+            if style.string:
+                bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style.string)
+                for bg_url in bg_urls:
+                    if any(ext in bg_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
+                        background_images.append({'url': bg_url, 'alt': 'Background', 'type': 'background'})
+        
+        for img in soup.find_all('img'):
+            src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
+            alt = img.get('alt', '').lower()
+            class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
+            parent_class = ' '.join(img.parent.get('class', [])).lower() if img.parent and img.parent.get('class') else ''
             
-            if not src or 'data:' in src or 'tracking' in src.lower() or 'pixel' in src.lower():
+            if not src or 'data:' in src or any(skip in src.lower() for skip in ['tracking', 'pixel', 'spacer', 'blank', 'icon', 'arrow', 'button']):
+                continue
+            if any(ext in src.lower() for ext in ['.svg', '.gif', '.ico']) and 'logo' not in src.lower():
                 continue
             
-            if src.startswith('//'):
-                src = 'https:' + src
-            elif src.startswith('/'):
-                src = urljoin(base_url, src)
-            elif not src.startswith('http'):
-                src = urljoin(url, src)
+            width = img.get('width', '')
+            height = img.get('height', '')
+            try:
+                if width and int(str(width).replace('px', '')) < 100:
+                    continue
+                if height and int(str(height).replace('px', '')) < 100:
+                    continue
+            except ValueError:
+                pass
             
-            if any(ext in src.lower() for ext in ['.svg', '.gif', '.ico']):
-                continue
+            img_info = {'url': src, 'alt': img.get('alt', ''), 'type': 'general'}
+            
+            lifestyle_terms = ['lifestyle', 'people', 'person', 'team', 'customer', 'user', 'photo', 'portrait', 'story', 'community']
+            product_terms = ['product', 'item', 'collection', 'shop', 'merchandise', 'goods', 'catalog']
+            
+            if any(term in alt or term in class_name or term in parent_class for term in lifestyle_terms):
+                img_info['type'] = 'lifestyle'
+                lifestyle_images.append(img_info)
+            elif any(term in alt or term in class_name or term in parent_class for term in product_terms):
+                img_info['type'] = 'product'
+                product_images.append(img_info)
+            else:
+                general_images.append(img_info)
+        
+        all_images = []
+        seen_urls = set()
+        
+        for img_list in [hero_images, background_images, lifestyle_images, product_images, general_images]:
+            for img in img_list:
+                src = img['url']
+                if src.startswith('//'):
+                    src = 'https:' + src
+                elif src.startswith('/'):
+                    src = urljoin(base_url, src)
+                elif not src.startswith('http'):
+                    src = urljoin(url, src)
                 
-            images_found.append({
-                'url': src,
-                'alt': alt
-            })
+                if src not in seen_urls:
+                    seen_urls.add(src)
+                    img['url'] = src
+                    all_images.append(img)
         
-        result['images'] = images_found[:max_images]
+        result['images'] = all_images[:max_images]
+        
+        image_types = [img.get('type', 'general') for img in result['images']]
+        result['imagery_style'] = {
+            'has_hero_imagery': any(t == 'hero' for t in image_types),
+            'has_lifestyle_photos': any(t == 'lifestyle' for t in image_types),
+            'has_product_photos': any(t == 'product' for t in image_types),
+            'has_background_imagery': any(t == 'background' for t in image_types),
+            'image_count': len(result['images']),
+            'primary_image_types': list(set(image_types))
+        }
         
         colors = set()
         
-        style_tags = soup.find_all('style')
         for style in style_tags:
             if style.string:
                 hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style.string)
@@ -2048,10 +2120,19 @@ def main():
                         for img_info in scraped_data.get('images', [])[:4]:
                             img_data = download_inspiration_image(img_info['url'])
                             if img_data:
+                                img_type = img_info.get('type', 'general')
+                                type_labels = {
+                                    'hero': 'Hero Image',
+                                    'background': 'Background',
+                                    'lifestyle': 'Lifestyle',
+                                    'product': 'Product',
+                                    'general': 'Brand Image'
+                                }
                                 st.session_state.inspiration_images.append({
                                     'data': img_data,
-                                    'name': img_info.get('alt', 'Inspiration'),
-                                    'source': scraped_data.get('brand_elements', {}).get('title', url)
+                                    'name': img_info.get('alt', '') or type_labels.get(img_type, 'Image'),
+                                    'source': scraped_data.get('brand_elements', {}).get('title', url),
+                                    'type': img_type
                                 })
                                 total_images += 1
                 
@@ -2066,11 +2147,34 @@ def main():
                 st.rerun()
         
         if st.session_state.inspiration_images:
-            st.markdown("**Inspiration Images:**")
+            st.markdown("**Inspiration Imagery:**")
+            
+            type_icons = {
+                'hero': '🖼️',
+                'background': '🌄',
+                'lifestyle': '👥',
+                'product': '📦',
+                'general': '🎨'
+            }
+            
             cols = st.columns(min(len(st.session_state.inspiration_images), 4))
             for idx, img_data in enumerate(st.session_state.inspiration_images):
                 with cols[idx % 4]:
-                    st.image(img_data['data'], caption=f"{img_data.get('name', '')} ({img_data.get('source', '')})", use_container_width=True)
+                    img_type = img_data.get('type', 'general')
+                    icon = type_icons.get(img_type, '🎨')
+                    type_label = img_type.capitalize()
+                    caption = f"{icon} {type_label}"
+                    if img_data.get('source'):
+                        caption += f" - {img_data.get('source', '')[:20]}"
+                    st.image(img_data['data'], caption=caption, use_container_width=True)
+            
+            image_types = [img.get('type', 'general') for img in st.session_state.inspiration_images]
+            type_counts = {}
+            for t in image_types:
+                type_counts[t] = type_counts.get(t, 0) + 1
+            
+            type_summary = ", ".join([f"{count} {type_icons.get(t, '')} {t}" for t, count in type_counts.items()])
+            st.caption(f"**Imagery breakdown:** {type_summary}")
             
             col_clear, col_info = st.columns(2)
             with col_clear:
@@ -2082,20 +2186,46 @@ def main():
                 st.caption(f"{len(st.session_state.inspiration_images)} images from {len(st.session_state.scraped_brand_data)} source(s)")
         
         if st.session_state.scraped_brand_data:
-            with st.expander("🎨 Extracted Colors from Inspiration Sites"):
-                all_colors = []
-                for data in st.session_state.scraped_brand_data:
-                    all_colors.extend(data.get('colors', []))
-                unique_colors = list(set(all_colors))[:12]
-                
-                if unique_colors:
-                    color_html = '<div style="display: flex; flex-wrap: wrap; gap: 8px;">'
-                    for color in unique_colors:
-                        color_html += f'<div style="width: 40px; height: 40px; background: {color}; border-radius: 8px; border: 1px solid #475569;" title="{color}"></div>'
-                    color_html += '</div>'
-                    st.markdown(color_html, unsafe_allow_html=True)
-                else:
-                    st.caption("No colors extracted yet")
+            col_colors, col_style = st.columns(2)
+            
+            with col_colors:
+                with st.expander("🎨 Colors from Inspiration", expanded=True):
+                    all_colors = []
+                    for data in st.session_state.scraped_brand_data:
+                        all_colors.extend(data.get('colors', []))
+                    unique_colors = list(set(all_colors))[:12]
+                    
+                    if unique_colors:
+                        color_html = '<div style="display: flex; flex-wrap: wrap; gap: 8px;">'
+                        for color in unique_colors:
+                            color_html += f'<div style="width: 40px; height: 40px; background: {color}; border-radius: 8px; border: 1px solid #475569;" title="{color}"></div>'
+                        color_html += '</div>'
+                        st.markdown(color_html, unsafe_allow_html=True)
+                    else:
+                        st.caption("No colors extracted yet")
+            
+            with col_style:
+                with st.expander("📸 Imagery Style Insights", expanded=True):
+                    has_hero = any(d.get('imagery_style', {}).get('has_hero_imagery') for d in st.session_state.scraped_brand_data)
+                    has_lifestyle = any(d.get('imagery_style', {}).get('has_lifestyle_photos') for d in st.session_state.scraped_brand_data)
+                    has_product = any(d.get('imagery_style', {}).get('has_product_photos') for d in st.session_state.scraped_brand_data)
+                    has_background = any(d.get('imagery_style', {}).get('has_background_imagery') for d in st.session_state.scraped_brand_data)
+                    
+                    insights = []
+                    if has_hero:
+                        insights.append("🖼️ **Hero imagery** - Bold, attention-grabbing visuals")
+                    if has_lifestyle:
+                        insights.append("👥 **Lifestyle photos** - Human-centered, relatable content")
+                    if has_product:
+                        insights.append("📦 **Product photography** - Clean, focused product shots")
+                    if has_background:
+                        insights.append("🌄 **Atmospheric backgrounds** - Mood-setting imagery")
+                    
+                    if insights:
+                        for insight in insights:
+                            st.markdown(insight)
+                    else:
+                        st.caption("General brand imagery detected")
         
         st.markdown("---")
         
@@ -2220,18 +2350,40 @@ def main():
                             except Exception as e:
                                 print(f"Error analyzing image: {e}")
                     
-                    # Build inspiration context
+                    # Build inspiration context with imagery aesthetics
                     inspiration_context = ""
                     if st.session_state.scraped_brand_data:
                         inspiration_sources = [d.get('brand_elements', {}).get('title', 'Unknown') for d in st.session_state.scraped_brand_data]
                         inspiration_colors = []
+                        imagery_styles = []
+                        image_types_found = set()
+                        
                         for d in st.session_state.scraped_brand_data:
                             inspiration_colors.extend(d.get('colors', []))
+                            style_info = d.get('imagery_style', {})
+                            if style_info.get('has_hero_imagery'):
+                                image_types_found.add('hero/banner imagery')
+                            if style_info.get('has_lifestyle_photos'):
+                                image_types_found.add('lifestyle photography')
+                            if style_info.get('has_product_photos'):
+                                image_types_found.add('product photography')
+                            if style_info.get('has_background_imagery'):
+                                image_types_found.add('atmospheric backgrounds')
+                        
                         unique_colors = list(set(inspiration_colors))[:8]
                         
                         inspiration_context = f"""
+**BRAND INSPIRATION AESTHETIC:**
 **Inspiration Sources:** {', '.join(inspiration_sources)}
 **Colors from Inspiration:** {', '.join(unique_colors) if unique_colors else 'None extracted'}
+**Imagery Styles Observed:** {', '.join(image_types_found) if image_types_found else 'General brand imagery'}
+**Number of Inspiration Images:** {len(st.session_state.inspiration_images)}
+
+Please incorporate these aesthetic elements into your brand analysis and guidelines. Focus on:
+- Photography style and mood (lifestyle, product, editorial, etc.)
+- Visual composition and layout approaches
+- Color temperature and atmosphere
+- Overall brand feeling and emotional resonance
 """
                     
                     # Build comprehensive analysis prompt
