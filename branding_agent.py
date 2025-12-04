@@ -1013,19 +1013,22 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
         Logo_Usage: str
         Other_Guidelines: str
     
-    try:
-        custom_directions = brand_info.get('custom_directions', '')
-        custom_directions_section = ""
-        
-        if custom_directions:
-            custom_directions_section = f"""
+    max_retries = 3
+    
+    for attempt in range(max_retries):
+        try:
+            custom_directions = brand_info.get('custom_directions', '')
+            custom_directions_section = ""
+            
+            if custom_directions:
+                custom_directions_section = f"""
 
 **IMPORTANT - Custom User Directions:**
 {custom_directions}
 
 Please carefully follow these custom directions when creating the brand guidelines."""
 
-        prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
+            prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
 
 **Brand Information:**
 - Brand Name: {brand_info.get('brand_name', 'N/A')}
@@ -1034,46 +1037,56 @@ Please carefully follow these custom directions when creating the brand guidelin
 - Brand Personality: {brand_info.get('brand_personality', 'N/A')}
 - Additional Context: {brand_info.get('additional_context', 'N/A')}{custom_directions_section}
 
-Please create detailed, specific brand guidelines for each of these six categories:
+Create detailed brand guidelines for each category. Keep responses concise but complete.
 
-1. Brand_Colors: Specify a primary color palette with hex codes, secondary colors, and usage guidelines.
-2. Typography: Recommend specific font families for headings and body text with usage guidelines.
-3. Tone_Voice: Define the communication style, key adjectives, do's and don'ts for messaging.
-4. Visual_Style: Describe the overall aesthetic, design principles, imagery style, and visual elements.
-5. Logo_Usage: Provide guidelines for logo placement, minimum sizes, clear space, and what to avoid.
-6. Other_Guidelines: Include any additional brand standards like photography style, iconography, etc.
+1. Brand_Colors: Primary color palette with hex codes and usage guidelines.
+2. Typography: Font families for headings and body text.
+3. Tone_Voice: Communication style and key messaging guidelines.
+4. Visual_Style: Overall aesthetic and design principles.
+5. Logo_Usage: Logo placement and usage guidelines.
+6. Other_Guidelines: Additional brand standards."""
 
-Provide detailed content for each category."""
-
-        response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=BrandGuidelines,
-                max_output_tokens=4000
+            response = gemini_client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=BrandGuidelines,
+                    max_output_tokens=8000
+                )
             )
-        )
-        
-        if not response.text:
+            
+            if not response.text:
+                if attempt < max_retries - 1:
+                    continue
+                return {}
+            
+            raw_guidelines = json.loads(response.text)
+            guidelines = {
+                'Brand Colors': raw_guidelines.get('Brand_Colors', ''),
+                'Typography': raw_guidelines.get('Typography', ''),
+                'Tone & Voice': raw_guidelines.get('Tone_Voice', ''),
+                'Visual Style': raw_guidelines.get('Visual_Style', ''),
+                'Logo Usage': raw_guidelines.get('Logo_Usage', ''),
+                'Other Guidelines': raw_guidelines.get('Other_Guidelines', '')
+            }
+            return guidelines
+        except json.JSONDecodeError as e:
+            print(f"JSON decode error on attempt {attempt + 1}: {e}")
+            if attempt < max_retries - 1:
+                continue
+            st.error("Failed to generate guidelines. The AI response was incomplete. Please try again.")
             return {}
-        
-        raw_guidelines = json.loads(response.text)
-        guidelines = {
-            'Brand Colors': raw_guidelines.get('Brand_Colors', ''),
-            'Typography': raw_guidelines.get('Typography', ''),
-            'Tone & Voice': raw_guidelines.get('Tone_Voice', ''),
-            'Visual Style': raw_guidelines.get('Visual_Style', ''),
-            'Logo Usage': raw_guidelines.get('Logo_Usage', ''),
-            'Other Guidelines': raw_guidelines.get('Other_Guidelines', '')
-        }
-        return guidelines
-    except Exception as e:
-        import traceback
-        error_details = traceback.format_exc()
-        print(f"Error in generate_brand_guidelines: {error_details}")
-        st.error(f"Failed to generate guidelines: {str(e)}")
-        return {}
+        except Exception as e:
+            import traceback
+            error_details = traceback.format_exc()
+            print(f"Error in generate_brand_guidelines (attempt {attempt + 1}): {error_details}")
+            if attempt < max_retries - 1:
+                continue
+            st.error(f"Failed to generate guidelines: {str(e)}")
+            return {}
+    
+    return {}
 
 def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, Any], brand_info: Dict[str, Any] = None) -> bool:
     """Save brand guidelines to PostgreSQL"""
