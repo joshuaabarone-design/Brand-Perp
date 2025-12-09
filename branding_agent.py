@@ -479,14 +479,30 @@ def get_user_from_db(engine, user_id: str) -> Optional[Dict]:
 def render_replit_auth_button():
     """Render the Replit Auth login button for unauthenticated users"""
     auth_html = """
-    <div style="display: flex; justify-content: center; padding: 10px;">
+    <div style="display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 10px;">
         <script 
             authed="location.reload()" 
             src="https://auth.util.repl.co/script.js">
         </script>
+        <noscript>
+            <a href="/__repl" style="
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 20px;
+                background: linear-gradient(135deg, #6366f1, #a855f7);
+                color: white;
+                text-decoration: none;
+                border-radius: 8px;
+                font-weight: 600;
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            ">
+                Sign in with Replit
+            </a>
+        </noscript>
     </div>
     """
-    components.html(auth_html, height=60)
+    components.html(auth_html, height=80)
 
 
 st.set_page_config(
