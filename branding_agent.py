@@ -552,14 +552,20 @@ def init_gemini():
 
 @st.cache_resource
 def init_database():
-    """Initialize PostgreSQL database connection"""
+    """Initialize PostgreSQL database connection with connection pooling"""
     database_url = os.environ.get("DATABASE_URL")
     
     if not database_url:
         return None
     
     try:
-        engine = create_engine(database_url)
+        engine = create_engine(
+            database_url,
+            pool_pre_ping=True,
+            pool_recycle=300,
+            pool_size=5,
+            max_overflow=10
+        )
         return engine
     except Exception as e:
         st.error(f"Database connection failed: {e}")
