@@ -1948,6 +1948,66 @@ def render_sidebar(db_engine, agent):
             st.session_state.chat_history = []
             st.rerun()
         
+        if st.button("🆕 New Brand Project", use_container_width=True):
+            st.session_state.brand_profile = {}
+            st.session_state.brand_analysis = ''
+            st.session_state.brand_guidelines = {}
+            st.session_state.uploaded_brand_images = []
+            st.session_state.inspiration_results = {}
+            st.session_state.chat_history = []
+            st.rerun()
+        
+        # My Saved Brands section
+        if db_engine and st.session_state.get('current_user'):
+            st.markdown("---")
+            st.markdown("### My Saved Brands")
+            
+            saved_brands = load_brand_guidelines(db_engine)
+            
+            if saved_brands:
+                brand_options = [f"{b['name']}" for b in saved_brands]
+                selected_brand = st.selectbox(
+                    "Select a saved brand",
+                    ["-- Select --"] + brand_options,
+                    key="saved_brand_selector",
+                    label_visibility="collapsed"
+                )
+                
+                if selected_brand != "-- Select --":
+                    idx = brand_options.index(selected_brand)
+                    brand_data = saved_brands[idx]
+                    
+                    col1, col2 = st.columns(2)
+                    with col1:
+                        if st.button("📂 Load", key="load_brand_btn", use_container_width=True):
+                            guidelines = brand_data.get('guidelines', {})
+                            brand_info = brand_data.get('brand_info', {})
+                            
+                            st.session_state.brand_guidelines = guidelines
+                            
+                            if brand_info:
+                                st.session_state.brand_profile = {
+                                    'brand_name': brand_info.get('brand_name', brand_data.get('name', '')),
+                                    'industry': brand_info.get('industry', ''),
+                                    'description': brand_info.get('brand_personality', ''),
+                                    'target_audience': brand_info.get('target_audience', ''),
+                                    'website': brand_info.get('website', '')
+                                }
+                            else:
+                                st.session_state.brand_profile = {'brand_name': brand_data.get('name', '')}
+                            
+                            st.session_state.brand_analysis = brand_info.get('additional_context', '') if brand_info else ''
+                            st.success(f"Loaded '{selected_brand}'!")
+                            st.rerun()
+                    
+                    with col2:
+                        if st.button("🗑️ Delete", key="delete_brand_btn", use_container_width=True):
+                            if delete_brand_guideline(db_engine, brand_data['id']):
+                                st.success("Deleted!")
+                                st.rerun()
+            else:
+                st.caption("No saved brands yet. Save your work in the Guidelines tab.")
+        
         # Features info
         st.markdown("---")
         st.markdown("""
@@ -2778,7 +2838,8 @@ Be specific and actionable in your recommendations.
                 st.markdown("---")
                 col1, col2 = st.columns([3, 1])
                 with col1:
-                    guideline_name = st.text_input("Save to database as:", placeholder="e.g., Brand Guidelines v1", key="save_guideline_name")
+                    default_save_name = st.session_state.brand_profile.get('brand_name', '')
+                    guideline_name = st.text_input("Save to database as:", value=default_save_name, placeholder="e.g., Brand Guidelines v1", key="save_guideline_name")
                 with col2:
                     if st.button("💾 Save to DB", use_container_width=True):
                         if guideline_name:
@@ -2790,8 +2851,17 @@ Be specific and actionable in your recommendations.
                                 'Logo Usage': logo_usage,
                                 'Other Guidelines': other_guidelines
                             }
-                            if save_brand_guidelines(db_engine, guideline_name, current_guidelines):
-                                st.success(f"Saved '{guideline_name}'!")
+                            profile = st.session_state.brand_profile
+                            brand_info = {
+                                'brand_name': profile.get('brand_name', ''),
+                                'industry': profile.get('industry', ''),
+                                'target_audience': profile.get('target_audience', ''),
+                                'brand_personality': profile.get('description', ''),
+                                'website': profile.get('website', ''),
+                                'additional_context': st.session_state.brand_analysis[:2000] if st.session_state.brand_analysis else ''
+                            }
+                            if save_brand_guidelines(db_engine, guideline_name, current_guidelines, brand_info):
+                                st.success(f"Saved '{guideline_name}'! You can load it anytime from the sidebar.")
                         else:
                             st.warning("Enter a name first.")
     
