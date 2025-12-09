@@ -2830,8 +2830,72 @@ Be specific and actionable in your recommendations.
         st.markdown("### Brand Guidelines")
         st.markdown('<p style="color: #94a3b8;">View and refine your auto-generated brand guidelines</p>', unsafe_allow_html=True)
         
+        # Import existing guidelines section
+        with st.expander("📥 Import Existing Guidelines", expanded=not any(st.session_state.brand_guidelines.values())):
+            st.markdown('<p style="color: #94a3b8;">Already have brand guidelines? Upload a file or paste them below.</p>', unsafe_allow_html=True)
+            
+            import_tab1, import_tab2 = st.tabs(["📄 Upload File", "📋 Paste Text"])
+            
+            with import_tab1:
+                uploaded_guidelines = st.file_uploader(
+                    "Upload guidelines file (TXT, MD, or JSON)",
+                    type=['txt', 'md', 'json'],
+                    key="guidelines_file_upload"
+                )
+                
+                if uploaded_guidelines:
+                    try:
+                        content = uploaded_guidelines.read().decode('utf-8')
+                        
+                        if uploaded_guidelines.name.endswith('.json'):
+                            imported = json.loads(content)
+                            if isinstance(imported, dict):
+                                st.session_state.brand_guidelines = {
+                                    'Brand Colors': imported.get('Brand Colors', imported.get('brand_colors', imported.get('colors', ''))),
+                                    'Typography': imported.get('Typography', imported.get('typography', imported.get('fonts', ''))),
+                                    'Tone & Voice': imported.get('Tone & Voice', imported.get('tone_voice', imported.get('voice', ''))),
+                                    'Visual Style': imported.get('Visual Style', imported.get('visual_style', imported.get('style', ''))),
+                                    'Logo Usage': imported.get('Logo Usage', imported.get('logo_usage', imported.get('logo', ''))),
+                                    'Other Guidelines': imported.get('Other Guidelines', imported.get('other', ''))
+                                }
+                                st.success("Guidelines imported from JSON!")
+                                st.rerun()
+                        else:
+                            st.session_state.brand_guidelines['Other Guidelines'] = content
+                            st.success("Guidelines imported! Content added to 'Other Guidelines'. You can copy/paste sections to the appropriate fields.")
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Error reading file: {str(e)}")
+            
+            with import_tab2:
+                col1, col2 = st.columns(2)
+                with col1:
+                    paste_colors = st.text_area("Brand Colors", placeholder="Paste your brand colors...", height=100, key="paste_colors")
+                    paste_typography = st.text_area("Typography", placeholder="Paste typography guidelines...", height=100, key="paste_typography")
+                    paste_tone = st.text_area("Tone & Voice", placeholder="Paste tone & voice...", height=100, key="paste_tone")
+                with col2:
+                    paste_visual = st.text_area("Visual Style", placeholder="Paste visual style...", height=100, key="paste_visual")
+                    paste_logo = st.text_area("Logo Usage", placeholder="Paste logo usage...", height=100, key="paste_logo")
+                    paste_other = st.text_area("Other Guidelines", placeholder="Paste other guidelines...", height=100, key="paste_other")
+                
+                if st.button("📥 Import Pasted Guidelines", type="primary", use_container_width=True):
+                    has_content = any([paste_colors, paste_typography, paste_tone, paste_visual, paste_logo, paste_other])
+                    if has_content:
+                        st.session_state.brand_guidelines = {
+                            'Brand Colors': paste_colors or st.session_state.brand_guidelines.get('Brand Colors', ''),
+                            'Typography': paste_typography or st.session_state.brand_guidelines.get('Typography', ''),
+                            'Tone & Voice': paste_tone or st.session_state.brand_guidelines.get('Tone & Voice', ''),
+                            'Visual Style': paste_visual or st.session_state.brand_guidelines.get('Visual Style', ''),
+                            'Logo Usage': paste_logo or st.session_state.brand_guidelines.get('Logo Usage', ''),
+                            'Other Guidelines': paste_other or st.session_state.brand_guidelines.get('Other Guidelines', '')
+                        }
+                        st.success("Guidelines imported successfully!")
+                        st.rerun()
+                    else:
+                        st.warning("Please paste some content first.")
+        
         if not any(st.session_state.brand_guidelines.values()):
-            st.info("No guidelines yet. Set up your brand in the Brand Setup tab and run the analysis to auto-generate guidelines.")
+            st.info("No guidelines yet. Import existing guidelines above, or set up your brand in the Brand Setup tab and run the analysis to auto-generate guidelines.")
         else:
             # Display current brand context
             if st.session_state.brand_profile.get('brand_name'):
