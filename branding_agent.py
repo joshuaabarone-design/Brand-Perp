@@ -2838,14 +2838,25 @@ Be specific and actionable in your recommendations.
             
             with import_tab1:
                 uploaded_guidelines = st.file_uploader(
-                    "Upload guidelines file (TXT, MD, or JSON)",
-                    type=['txt', 'md', 'json'],
+                    "Upload guidelines file (TXT, MD, JSON, DOC, or DOCX)",
+                    type=['txt', 'md', 'json', 'doc', 'docx'],
                     key="guidelines_file_upload"
                 )
                 
                 if uploaded_guidelines:
                     try:
-                        content = uploaded_guidelines.read().decode('utf-8')
+                        content = ""
+                        
+                        if uploaded_guidelines.name.endswith('.docx'):
+                            from docx import Document
+                            import io
+                            doc = Document(io.BytesIO(uploaded_guidelines.read()))
+                            content = "\n\n".join([para.text for para in doc.paragraphs if para.text.strip()])
+                        elif uploaded_guidelines.name.endswith('.doc'):
+                            st.warning("Legacy .doc format detected. For best results, please save as .docx and re-upload.")
+                            content = uploaded_guidelines.read().decode('utf-8', errors='ignore')
+                        else:
+                            content = uploaded_guidelines.read().decode('utf-8')
                         
                         if uploaded_guidelines.name.endswith('.json'):
                             imported = json.loads(content)
