@@ -1383,7 +1383,7 @@ Create detailed brand guidelines for each category. Keep responses concise but c
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=BrandGuidelines,
-                    max_output_tokens=8000
+                    max_output_tokens=16000
                 )
             )
             
@@ -2845,21 +2845,21 @@ Be specific and actionable in your recommendations.
                     "Brand Colors",
                     value=st.session_state.brand_guidelines.get('Brand Colors', ''),
                     placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35",
-                    height=120,
+                    height=250,
                     key="guidelines_colors"
                 )
                 typography = st.text_area(
                     "Typography",
                     value=st.session_state.brand_guidelines.get('Typography', ''),
                     placeholder="e.g., Headings: Montserrat Bold",
-                    height=120,
+                    height=250,
                     key="guidelines_typography"
                 )
                 tone_voice = st.text_area(
                     "Tone & Voice",
                     value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
                     placeholder="e.g., Professional yet approachable",
-                    height=120,
+                    height=250,
                     key="guidelines_tone"
                 )
             
@@ -2868,21 +2868,21 @@ Be specific and actionable in your recommendations.
                     "Visual Style",
                     value=st.session_state.brand_guidelines.get('Visual Style', ''),
                     placeholder="e.g., Minimalist design, clean lines",
-                    height=120,
+                    height=250,
                     key="guidelines_visual"
                 )
                 logo_usage = st.text_area(
                     "Logo Usage",
                     value=st.session_state.brand_guidelines.get('Logo Usage', ''),
                     placeholder="e.g., Minimum size 40px, clear space required",
-                    height=120,
+                    height=250,
                     key="guidelines_logo"
                 )
                 other_guidelines = st.text_area(
                     "Other Guidelines",
                     value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
                     placeholder="e.g., Photography style, iconography",
-                    height=120,
+                    height=250,
                     key="guidelines_other"
                 )
             
