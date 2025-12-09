@@ -476,15 +476,40 @@ def get_user_from_db(engine, user_id: str) -> Optional[Dict]:
     
     return None
 
-def render_replit_auth_button():
-    """Render the Replit Auth login button for unauthenticated users"""
-    # Use the standard Replit Auth script
-    components.html(
-        """
-        <script authed="window.parent.location.reload()" src="https://auth.util.repl.co/script.js"></script>
-        """,
-        height=50
-    )
+def render_email_login(location="sidebar"):
+    """Render email-based login for users"""
+    if 'show_login_form' not in st.session_state:
+        st.session_state.show_login_form = False
+    
+    btn_key = f"show_email_login_{location}"
+    form_key = f"email_login_form_{location}"
+    
+    if st.button("✉️ Sign in with Email", key=btn_key, use_container_width=True):
+        st.session_state.show_login_form = True
+        st.rerun()
+    
+    if st.session_state.show_login_form:
+        with st.form(form_key):
+            email = st.text_input("Email", placeholder="you@example.com")
+            name = st.text_input("Name", placeholder="Your name")
+            submitted = st.form_submit_button("Sign In", use_container_width=True)
+            
+            if submitted:
+                if email and '@' in email:
+                    # Create user session
+                    user_id = email.replace('@', '_').replace('.', '_')
+                    st.session_state.current_user = {
+                        'id': user_id,
+                        'name': name or email.split('@')[0],
+                        'email': email,
+                        'profile_image': '',
+                        'auth_type': 'email'
+                    }
+                    st.session_state.show_login_form = False
+                    st.success(f"Welcome, {st.session_state.current_user['name']}!")
+                    st.rerun()
+                else:
+                    st.warning("Please enter a valid email address")
 
 
 st.set_page_config(
@@ -1828,18 +1853,21 @@ def render_sidebar(db_engine, agent):
         st.markdown("---")
         st.markdown("### Account")
         
+        # Check for existing session or Replit auth
         replit_user = get_replit_user()
+        current_user = st.session_state.get('current_user')
         
         if replit_user:
             st.session_state.current_user = replit_user
-            
-            # Save user to database on login
+            current_user = replit_user
             if db_engine:
                 save_user_to_db(db_engine, replit_user)
-            
+        
+        if current_user:
             # User card with profile
-            profile_img = replit_user.get('profile_image', '')
-            user_name = replit_user.get('name', 'User')
+            profile_img = current_user.get('profile_image', '')
+            user_name = current_user.get('name', 'User')
+            user_email = current_user.get('email', '')
             
             if profile_img:
                 st.markdown(f"""
@@ -1854,33 +1882,29 @@ def render_sidebar(db_engine, agent):
             else:
                 st.markdown(f"""
                 <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2)); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.3);">
-                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">{user_name[0].upper()}</div>
+                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">{user_name[0].upper() if user_name else '?'}</div>
                     <div>
                         <div style="font-weight: 600; color: #e2e8f0;">{user_name}</div>
                         <div style="font-size: 0.75rem; color: #22c55e;">● Signed in</div>
+                        {f'<div style="font-size: 0.7rem; color: #94a3b8;">{user_email}</div>' if user_email else ''}
                     </div>
                 </div>
                 """, unsafe_allow_html=True)
             
-            if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
-                st.session_state.previous_user = replit_user['id']
-                if 'agent_loaded' in st.session_state:
-                    del st.session_state.agent_loaded
-                if 'agent' in st.session_state:
-                    del st.session_state.agent
+            # Sign out button
+            if st.button("Sign Out", key="sign_out_btn", use_container_width=True):
+                st.session_state.current_user = None
+                st.session_state.show_login_form = False
                 st.rerun()
         else:
-            st.session_state.current_user = None
-            
-            # Sign in prompt with styled button
+            # Sign in prompt
             st.markdown("""
-            <div style="padding: 16px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2); text-align: center;">
-                <div style="font-size: 1.5rem; margin-bottom: 8px;">👤</div>
+            <div style="padding: 12px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2); text-align: center; margin-bottom: 8px;">
                 <div style="color: #e2e8f0; font-weight: 500; margin-bottom: 4px;">Sign in to save your work</div>
-                <div style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 12px;">Access teams & save guidelines</div>
+                <div style="color: #94a3b8; font-size: 0.8rem;">Access teams & save guidelines</div>
             </div>
             """, unsafe_allow_html=True)
-            render_replit_auth_button()
+            render_email_login()
         
         # Agent selection (if logged in)
         if db_engine and st.session_state.get('current_user'):
@@ -2925,7 +2949,7 @@ Provide the updated guidelines in the same format as the current guidelines, inc
         
         if not st.session_state.get('current_user'):
             st.warning("Please sign in to use team features.")
-            render_replit_auth_button()
+            render_email_login(location="teams")
         else:
             # Get user's teams
             user_teams = list_user_teams(db_engine) if db_engine else []
