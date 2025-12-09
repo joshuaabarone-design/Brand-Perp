@@ -2075,11 +2075,72 @@ def main():
             )
             
             website = st.text_input(
-                "Website URL (optional)",
+                "Website URL",
                 value=st.session_state.brand_profile.get('website', ''),
                 placeholder="e.g., https://yourbrand.com",
                 key="setup_website"
             )
+            
+            if website:
+                if st.button("🔍 Scrape My Website", key="scrape_own_website", use_container_width=True):
+                    scrape_url = website
+                    if not scrape_url.startswith('http'):
+                        scrape_url = 'https://' + scrape_url
+                    
+                    with st.spinner(f"Scraping {scrape_url} for brand assets..."):
+                        scraped = scrape_brand_inspiration(scrape_url, max_images=10)
+                        
+                        if scraped.get('error'):
+                            st.error(f"Could not scrape website: {scraped['error']}")
+                        else:
+                            extracted_count = 0
+                            
+                            if 'own_website_data' not in st.session_state:
+                                st.session_state.own_website_data = {}
+                            
+                            st.session_state.own_website_data = scraped
+                            
+                            brand_elements = scraped.get('brand_elements', {})
+                            if brand_elements.get('logo_url'):
+                                logo_data = download_inspiration_image(brand_elements['logo_url'])
+                                if logo_data:
+                                    existing_logos = [img for img in st.session_state.uploaded_brand_images if 'logo' in img.get('name', '').lower()]
+                                    if not existing_logos:
+                                        st.session_state.uploaded_brand_images.insert(0, {
+                                            'data': logo_data,
+                                            'name': 'Logo (from website)',
+                                            'type': 'logo'
+                                        })
+                                        extracted_count += 1
+                            
+                            for img_info in scraped.get('images', [])[:6]:
+                                img_data = download_inspiration_image(img_info['url'])
+                                if img_data:
+                                    st.session_state.uploaded_brand_images.append({
+                                        'data': img_data,
+                                        'name': img_info.get('alt', '') or f"{img_info.get('type', 'Brand').capitalize()} Image",
+                                        'type': img_info.get('type', 'general')
+                                    })
+                                    extracted_count += 1
+                            
+                            if 'website_colors' not in st.session_state:
+                                st.session_state.website_colors = []
+                            st.session_state.website_colors = scraped.get('colors', [])[:10]
+                            
+                            summary_parts = []
+                            if extracted_count > 0:
+                                summary_parts.append(f"{extracted_count} images")
+                            if st.session_state.website_colors:
+                                summary_parts.append(f"{len(st.session_state.website_colors)} colors")
+                            if brand_elements.get('description'):
+                                summary_parts.append("brand description")
+                            
+                            if summary_parts:
+                                st.success(f"Extracted: {', '.join(summary_parts)} from your website!")
+                            else:
+                                st.info("Website scraped but no extractable assets found.")
+                            
+                            st.rerun()
         
         with col2:
             brand_description = st.text_area(
@@ -2096,6 +2157,48 @@ def main():
                 placeholder="e.g., Young professionals, Parents, Tech enthusiasts",
                 key="setup_target_audience"
             )
+        
+        # Display extracted website data
+        if st.session_state.get('website_colors') or st.session_state.get('own_website_data'):
+            st.markdown("---")
+            st.markdown("### 🎨 Extracted from Your Website")
+            
+            own_data = st.session_state.get('own_website_data', {})
+            brand_elements = own_data.get('brand_elements', {})
+            
+            if brand_elements.get('title') or brand_elements.get('description'):
+                col_info1, col_info2 = st.columns(2)
+                with col_info1:
+                    if brand_elements.get('title'):
+                        st.markdown(f"**Site Title:** {brand_elements['title']}")
+                with col_info2:
+                    if brand_elements.get('description'):
+                        st.markdown(f"**Meta Description:** {brand_elements['description'][:150]}...")
+            
+            if st.session_state.get('website_colors'):
+                st.markdown("**Brand Colors:**")
+                color_html = '<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">'
+                for color in st.session_state.website_colors[:10]:
+                    color_html += f'<div style="display: flex; flex-direction: column; align-items: center;">'
+                    color_html += f'<div style="width: 50px; height: 50px; background: {color}; border-radius: 8px; border: 2px solid rgba(99, 102, 241, 0.3);"></div>'
+                    color_html += f'<span style="font-size: 0.7rem; color: #94a3b8; margin-top: 4px;">{color}</span>'
+                    color_html += '</div>'
+                color_html += '</div>'
+                st.markdown(color_html, unsafe_allow_html=True)
+            
+            imagery_style = own_data.get('imagery_style', {})
+            if any(imagery_style.values()):
+                st.markdown("**Imagery Style:**")
+                style_tags = []
+                if imagery_style.get('has_hero_imagery'):
+                    style_tags.append("🖼️ Hero Imagery")
+                if imagery_style.get('has_lifestyle_photos'):
+                    style_tags.append("👥 Lifestyle Photos")
+                if imagery_style.get('has_product_photos'):
+                    style_tags.append("📦 Product Photos")
+                if imagery_style.get('has_background_imagery'):
+                    style_tags.append("🌄 Background Imagery")
+                st.markdown(" • ".join(style_tags))
         
         st.markdown("---")
         st.markdown("### Upload Brand Assets")
@@ -2284,13 +2387,18 @@ def main():
                 if not brand_name:
                     st.warning("Please enter a brand name.")
                 else:
-                    # Save brand profile
+                    # Save brand profile with website data
+                    own_website_data = st.session_state.get('own_website_data', {})
+                    website_colors = st.session_state.get('website_colors', [])
+                    
                     st.session_state.brand_profile = {
                         'brand_name': brand_name,
                         'industry': industry,
                         'website': website,
                         'description': brand_description,
-                        'target_audience': target_audience
+                        'target_audience': target_audience,
+                        'website_colors': website_colors,
+                        'website_data': own_website_data
                     }
                     
                     # Store uploaded images
@@ -2398,6 +2506,28 @@ def main():
                             except Exception as e:
                                 print(f"Error analyzing image: {e}")
                     
+                    # Build website colors context
+                    website_context = ""
+                    if profile.get('website_colors'):
+                        website_context = f"""
+**YOUR BRAND'S CURRENT COLORS (from website):**
+{', '.join(profile.get('website_colors', []))}
+"""
+                    if profile.get('website_data'):
+                        web_data = profile.get('website_data', {})
+                        imagery = web_data.get('imagery_style', {})
+                        if any(imagery.values()):
+                            style_notes = []
+                            if imagery.get('has_hero_imagery'):
+                                style_notes.append("hero/banner imagery")
+                            if imagery.get('has_lifestyle_photos'):
+                                style_notes.append("lifestyle photography")
+                            if imagery.get('has_product_photos'):
+                                style_notes.append("product photography")
+                            if imagery.get('has_background_imagery'):
+                                style_notes.append("atmospheric backgrounds")
+                            website_context += f"\n**YOUR CURRENT IMAGERY STYLE:** {', '.join(style_notes)}"
+                    
                     # Build inspiration context with imagery aesthetics
                     inspiration_context = ""
                     if st.session_state.scraped_brand_data:
@@ -2450,6 +2580,7 @@ Analyze this brand and create a comprehensive brand profile:
 **Target Audience:** {profile.get('target_audience', 'Not specified')}
 **Website:** {profile.get('website', 'Not provided')}
 
+{website_context}
 {f"**Visual Asset Analysis:**{visual_analysis}" if visual_analysis else ""}
 {inspiration_context}
 
