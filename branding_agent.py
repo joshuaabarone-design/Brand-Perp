@@ -849,11 +849,26 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
     }
     
     try:
+        # Ensure URL has protocol
+        if not url.startswith('http'):
+            url = 'https://' + url
+        
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1'
         }
         
-        response = requests.get(url, headers=headers, timeout=15)
+        # Try with SSL verification first, then without if it fails
+        try:
+            response = requests.get(url, headers=headers, timeout=20, allow_redirects=True)
+        except requests.exceptions.SSLError:
+            # Some sites have SSL issues, try without verification
+            response = requests.get(url, headers=headers, timeout=20, verify=False, allow_redirects=True)
+        
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
@@ -1004,11 +1019,30 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             result['brand_elements']['logo_url'] = logo_candidates[0]
             
     except requests.exceptions.Timeout:
-        result['error'] = "Website took too long to respond. Please try a different URL."
+        result['error'] = "Website took too long to respond (>20 seconds). Please try again or use a different URL."
+    except requests.exceptions.ConnectionError:
+        result['error'] = "Could not connect to the website. Please check the URL is correct and the site is accessible."
+    except requests.exceptions.TooManyRedirects:
+        result['error'] = "Too many redirects. The website may be misconfigured."
+    except requests.exceptions.HTTPError as e:
+        status_code = e.response.status_code if e.response else 'Unknown'
+        if status_code == 403:
+            result['error'] = "Website blocked access (403 Forbidden). This site may restrict automated access."
+        elif status_code == 404:
+            result['error'] = "Page not found (404). Please check the URL is correct."
+        elif status_code == 500:
+            result['error'] = "Website server error (500). Please try again later."
+        else:
+            result['error'] = f"Website returned error code {status_code}. Please try a different URL."
     except requests.exceptions.RequestException as e:
-        result['error'] = f"Could not access the website: {str(e)}"
+        error_msg = str(e)
+        if 'Name or service not known' in error_msg or 'getaddrinfo failed' in error_msg:
+            result['error'] = "Website domain not found. Please check the URL is spelled correctly."
+        else:
+            result['error'] = f"Could not access the website. Please check the URL and try again."
     except Exception as e:
-        result['error'] = f"Error scraping website: {str(e)}"
+        result['error'] = f"Unexpected error while scraping. Please try a different URL or try again later."
+        print(f"Scrape error for {url}: {str(e)}")  # Log for debugging
     
     return result
 
