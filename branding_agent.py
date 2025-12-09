@@ -2391,7 +2391,7 @@ Most brand projects work great with manually uploaded assets!
         
         uploaded_files = st.file_uploader(
             "Upload images (logo, marketing materials, social posts, etc.)",
-            type=['png', 'jpg', 'jpeg', 'webp'],
+            type=['png', 'jpg', 'jpeg', 'webp', 'gif', 'jfif', 'jif'],
             accept_multiple_files=True,
             key="brand_assets_uploader"
         )
