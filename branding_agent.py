@@ -1834,11 +1834,35 @@ def render_sidebar(db_engine, agent):
         
         if replit_user:
             st.session_state.current_user = replit_user
-            st.success(f"Signed in as {replit_user['name']}")
             
             # Save user to database on login
             if db_engine:
                 save_user_to_db(db_engine, replit_user)
+            
+            # User card with profile
+            profile_img = replit_user.get('profile_image', '')
+            user_name = replit_user.get('name', 'User')
+            
+            if profile_img:
+                st.markdown(f"""
+                <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2)); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.3);">
+                    <img src="{profile_img}" style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid #6366f1;" />
+                    <div>
+                        <div style="font-weight: 600; color: #e2e8f0;">{user_name}</div>
+                        <div style="font-size: 0.75rem; color: #22c55e;">● Signed in</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+            else:
+                st.markdown(f"""
+                <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2)); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.3);">
+                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">{user_name[0].upper()}</div>
+                    <div>
+                        <div style="font-weight: 600; color: #e2e8f0;">{user_name}</div>
+                        <div style="font-size: 0.75rem; color: #22c55e;">● Signed in</div>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
             
             if 'previous_user' not in st.session_state or st.session_state.previous_user != replit_user['id']:
                 st.session_state.previous_user = replit_user['id']
@@ -1849,7 +1873,15 @@ def render_sidebar(db_engine, agent):
                 st.rerun()
         else:
             st.session_state.current_user = None
-            st.markdown('<p style="color: #94a3b8; font-size: 0.875rem;">Sign in to save your work</p>', unsafe_allow_html=True)
+            
+            # Sign in prompt with styled button
+            st.markdown("""
+            <div style="padding: 16px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2); text-align: center;">
+                <div style="font-size: 1.5rem; margin-bottom: 8px;">👤</div>
+                <div style="color: #e2e8f0; font-weight: 500; margin-bottom: 4px;">Sign in to save your work</div>
+                <div style="color: #94a3b8; font-size: 0.8rem; margin-bottom: 12px;">Access teams & save guidelines</div>
+            </div>
+            """, unsafe_allow_html=True)
             render_replit_auth_button()
         
         # Agent selection (if logged in)
