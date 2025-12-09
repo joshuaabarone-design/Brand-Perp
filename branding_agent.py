@@ -481,28 +481,21 @@ def render_replit_auth_button():
     auth_html = """
     <div style="display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 10px;">
         <script 
-            authed="location.reload()" 
+            authed="window.parent.location.reload()" 
             src="https://auth.util.repl.co/script.js">
         </script>
-        <noscript>
-            <a href="/__repl" style="
-                display: inline-flex;
-                align-items: center;
-                gap: 8px;
-                padding: 10px 20px;
-                background: linear-gradient(135deg, #6366f1, #a855f7);
-                color: white;
-                text-decoration: none;
-                border-radius: 8px;
-                font-weight: 600;
-                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            ">
-                Sign in with Replit
-            </a>
-        </noscript>
     </div>
+    <style>
+        /* Style the Replit auth button */
+        .replit-auth-button {
+            background: linear-gradient(135deg, #6366f1, #a855f7) !important;
+            border-radius: 8px !important;
+            padding: 10px 20px !important;
+            font-weight: 600 !important;
+        }
+    </style>
     """
-    components.html(auth_html, height=80)
+    components.html(auth_html, height=60)
 
 
 st.set_page_config(
