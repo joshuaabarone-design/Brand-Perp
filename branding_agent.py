@@ -2263,6 +2263,14 @@ def main():
                         
                         if scraped.get('error'):
                             st.error(f"Could not scrape website: {scraped['error']}")
+                            st.info("""
+**No problem!** You can still add your brand assets manually:
+1. **Upload your logo** - Drag and drop below or click to browse
+2. **Upload brand images** - Product photos, team photos, or marketing materials
+3. **Enter colors manually** - Add your brand colors in the analysis
+
+Most brand projects work great with manually uploaded assets!
+""")
                         else:
                             extracted_count = 0
                             
