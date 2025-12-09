@@ -839,6 +839,8 @@ Generated with Brand Forge AI - Your AI Branding Partner
 
 def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
     """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, and brand elements"""
+    import cloudscraper
+    
     result = {
         'url': url,
         'images': [],
@@ -853,22 +855,24 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         if not url.startswith('http'):
             url = 'https://' + url
         
+        # Use cloudscraper to bypass Cloudflare and other anti-bot protection
+        scraper = cloudscraper.create_scraper(
+            browser={
+                'browser': 'chrome',
+                'platform': 'windows',
+                'desktop': True
+            }
+        )
+        
+        # Add referer to look more like a real browser
+        parsed = urlparse(url)
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Referer': 'https://www.google.com/',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.5',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'Connection': 'keep-alive',
-            'Upgrade-Insecure-Requests': '1'
         }
         
-        # Try with SSL verification first, then without if it fails
-        try:
-            response = requests.get(url, headers=headers, timeout=20, allow_redirects=True)
-        except requests.exceptions.SSLError:
-            # Some sites have SSL issues, try without verification
-            response = requests.get(url, headers=headers, timeout=20, verify=False, allow_redirects=True)
-        
+        response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
@@ -1019,7 +1023,7 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             result['brand_elements']['logo_url'] = logo_candidates[0]
             
     except requests.exceptions.Timeout:
-        result['error'] = "Website took too long to respond (>20 seconds). Please try again or use a different URL."
+        result['error'] = "Website took too long to respond. Please try again or use a different URL."
     except requests.exceptions.ConnectionError as e:
         error_msg = str(e).lower()
         if 'name or service not known' in error_msg or 'getaddrinfo failed' in error_msg or 'nodename nor servname' in error_msg:
@@ -1036,7 +1040,7 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             status_code = None
         
         if status_code == 403:
-            result['error'] = "Website blocked access (403 Forbidden). This site may restrict automated access."
+            result['error'] = "Website blocked access (403). Try a simpler URL like the homepage, or the site may not allow scraping."
         elif status_code == 404:
             result['error'] = "Page not found (404). Please check the URL is correct."
         elif status_code == 500:
@@ -1046,6 +1050,9 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         else:
             result['error'] = "Website returned an error. Please check the URL and try again."
         print(f"HTTP error for {url}: {str(e)}")
+    except cloudscraper.exceptions.CloudflareChallengeError:
+        result['error'] = "Website has strong bot protection (Cloudflare). Try using your homepage URL instead of a subpage."
+        print(f"Cloudflare challenge error for {url}")
     except requests.exceptions.RequestException as e:
         error_msg = str(e).lower()
         if 'name or service not known' in error_msg or 'getaddrinfo failed' in error_msg:
@@ -1054,7 +1061,11 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             result['error'] = f"Could not access the website. Please check the URL and try again."
         print(f"Request error for {url}: {str(e)}")
     except Exception as e:
-        result['error'] = f"Error processing website. Please check the URL format (e.g., example.com or https://example.com)."
+        error_msg = str(e).lower()
+        if 'cloudflare' in error_msg or 'challenge' in error_msg:
+            result['error'] = "Website has strong bot protection. Try a simpler URL or skip scraping and manually upload images."
+        else:
+            result['error'] = f"Error processing website. Please check the URL format (e.g., example.com or https://example.com)."
         print(f"Scrape error for {url}: {type(e).__name__}: {str(e)}")
     
     return result
