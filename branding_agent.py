@@ -873,21 +873,52 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         
         # Try HTTPS first, then HTTP if SSL fails
         response = None
+        last_error = None
+        
+        # Method 1: Try normal HTTPS
         try:
             response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
-        except requests.exceptions.SSLError:
-            # SSL error - try without SSL verification or try HTTP
+        except (requests.exceptions.SSLError, Exception) as e:
+            last_error = e
+            response = None
+        
+        # Method 2: If HTTPS failed with SSL error, try HTTP
+        if response is None and url.startswith('https://'):
             try:
-                # Try with disabled SSL verification
-                scraper.verify = False
-                response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
-            except:
-                # Try HTTP instead of HTTPS
-                if url.startswith('https://'):
-                    http_url = url.replace('https://', 'http://')
-                    response = scraper.get(http_url, headers=headers, timeout=25, allow_redirects=True)
-                else:
-                    raise
+                http_url = url.replace('https://', 'http://')
+                response = scraper.get(http_url, headers=headers, timeout=25, allow_redirects=True)
+            except Exception as e:
+                last_error = e
+                response = None
+        
+        # Method 3: Try with basic requests and no SSL verification
+        if response is None:
+            try:
+                import urllib3
+                urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+                basic_headers = {
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                }
+                response = requests.get(url, headers=basic_headers, timeout=25, verify=False, allow_redirects=True)
+            except Exception as e:
+                last_error = e
+                response = None
+        
+        # Method 4: Try HTTP with basic requests
+        if response is None and url.startswith('https://'):
+            try:
+                http_url = url.replace('https://', 'http://')
+                response = requests.get(http_url, headers=basic_headers, timeout=25, allow_redirects=True)
+            except Exception as e:
+                last_error = e
+                response = None
+        
+        if response is None:
+            if last_error:
+                raise last_error
+            else:
+                raise Exception("Could not connect to website after trying multiple methods")
         
         response.raise_for_status()
         
