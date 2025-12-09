@@ -865,14 +865,30 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         )
         
         # Add referer to look more like a real browser
-        parsed = urlparse(url)
         headers = {
             'Referer': 'https://www.google.com/',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
             'Accept-Language': 'en-US,en;q=0.5',
         }
         
-        response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
+        # Try HTTPS first, then HTTP if SSL fails
+        response = None
+        try:
+            response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
+        except requests.exceptions.SSLError:
+            # SSL error - try without SSL verification or try HTTP
+            try:
+                # Try with disabled SSL verification
+                scraper.verify = False
+                response = scraper.get(url, headers=headers, timeout=25, allow_redirects=True)
+            except:
+                # Try HTTP instead of HTTPS
+                if url.startswith('https://'):
+                    http_url = url.replace('https://', 'http://')
+                    response = scraper.get(http_url, headers=headers, timeout=25, allow_redirects=True)
+                else:
+                    raise
+        
         response.raise_for_status()
         
         soup = BeautifulSoup(response.text, 'html.parser')
