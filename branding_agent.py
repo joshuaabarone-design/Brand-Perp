@@ -478,24 +478,33 @@ def get_user_from_db(engine, user_id: str) -> Optional[Dict]:
 
 def render_replit_auth_button():
     """Render the Replit Auth login button for unauthenticated users"""
-    auth_html = """
-    <div style="display: flex; flex-direction: column; align-items: center; padding: 10px; gap: 10px;">
-        <script 
-            authed="window.parent.location.reload()" 
-            src="https://auth.util.repl.co/script.js">
-        </script>
-    </div>
-    <style>
-        /* Style the Replit auth button */
-        .replit-auth-button {
-            background: linear-gradient(135deg, #6366f1, #a855f7) !important;
-            border-radius: 8px !important;
-            padding: 10px 20px !important;
-            font-weight: 600 !important;
-        }
-    </style>
-    """
-    components.html(auth_html, height=60)
+    # Use Streamlit's native login link approach
+    st.markdown("""
+    <a href="/__repl" target="_self" style="
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 12px 24px;
+        background: linear-gradient(135deg, #6366f1, #a855f7);
+        color: white;
+        text-decoration: none;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.95rem;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+        transition: all 0.2s ease;
+        margin-top: 8px;
+    " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 20px rgba(99, 102, 241, 0.5)';"
+       onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 14px rgba(99, 102, 241, 0.4)';">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
+        </svg>
+        Sign in with Replit
+    </a>
+    """, unsafe_allow_html=True)
 
 
 st.set_page_config(
