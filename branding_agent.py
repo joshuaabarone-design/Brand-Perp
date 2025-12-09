@@ -1020,29 +1020,42 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             
     except requests.exceptions.Timeout:
         result['error'] = "Website took too long to respond (>20 seconds). Please try again or use a different URL."
-    except requests.exceptions.ConnectionError:
-        result['error'] = "Could not connect to the website. Please check the URL is correct and the site is accessible."
+    except requests.exceptions.ConnectionError as e:
+        error_msg = str(e).lower()
+        if 'name or service not known' in error_msg or 'getaddrinfo failed' in error_msg or 'nodename nor servname' in error_msg:
+            result['error'] = "Website domain not found. Please check the URL is spelled correctly."
+        else:
+            result['error'] = "Could not connect to the website. Please check the URL is correct and the site is accessible."
+        print(f"Connection error for {url}: {str(e)}")
     except requests.exceptions.TooManyRedirects:
         result['error'] = "Too many redirects. The website may be misconfigured."
     except requests.exceptions.HTTPError as e:
-        status_code = e.response.status_code if e.response else 'Unknown'
+        try:
+            status_code = e.response.status_code if e.response is not None else None
+        except:
+            status_code = None
+        
         if status_code == 403:
             result['error'] = "Website blocked access (403 Forbidden). This site may restrict automated access."
         elif status_code == 404:
             result['error'] = "Page not found (404). Please check the URL is correct."
         elif status_code == 500:
             result['error'] = "Website server error (500). Please try again later."
-        else:
+        elif status_code:
             result['error'] = f"Website returned error code {status_code}. Please try a different URL."
+        else:
+            result['error'] = "Website returned an error. Please check the URL and try again."
+        print(f"HTTP error for {url}: {str(e)}")
     except requests.exceptions.RequestException as e:
-        error_msg = str(e)
-        if 'Name or service not known' in error_msg or 'getaddrinfo failed' in error_msg:
+        error_msg = str(e).lower()
+        if 'name or service not known' in error_msg or 'getaddrinfo failed' in error_msg:
             result['error'] = "Website domain not found. Please check the URL is spelled correctly."
         else:
             result['error'] = f"Could not access the website. Please check the URL and try again."
+        print(f"Request error for {url}: {str(e)}")
     except Exception as e:
-        result['error'] = f"Unexpected error while scraping. Please try a different URL or try again later."
-        print(f"Scrape error for {url}: {str(e)}")  # Log for debugging
+        result['error'] = f"Error processing website. Please check the URL format (e.g., example.com or https://example.com)."
+        print(f"Scrape error for {url}: {type(e).__name__}: {str(e)}")
     
     return result
 
