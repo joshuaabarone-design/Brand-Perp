@@ -1177,7 +1177,7 @@ def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     
     return user_inputs
 
-def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, str]]) -> str:
+def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, str]], temperature: float = 0.7) -> str:
     """Send message to agent and get response using Gemini AI"""
     from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
     
@@ -1214,7 +1214,8 @@ def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, 
             model="gemini-2.5-flash",
             contents=full_prompt,
             config=types.GenerateContentConfig(
-                max_output_tokens=2000
+                max_output_tokens=2000,
+                temperature=temperature
             )
         )
         
@@ -3072,15 +3073,46 @@ Be specific and actionable in your recommendations.
         else:
             brand_name = st.session_state.brand_profile['brand_name']
             
-            # Context summary
-            st.markdown(f"""
-            <div class="agent-card">
-                <h4 style="color: #f1f5f9; margin: 0 0 0.5rem 0;">🔄 Evolving: {brand_name}</h4>
-                <p style="color: #94a3b8; margin: 0; font-size: 0.9rem;">
-                    Ask me to change colors, update typography, shift tone, modernize the style, or suggest improvements!
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
+            # Context summary and creativity slider
+            col_info, col_creativity = st.columns([2, 1])
+            
+            with col_info:
+                st.markdown(f"""
+                <div class="agent-card">
+                    <h4 style="color: #f1f5f9; margin: 0 0 0.5rem 0;">🔄 Evolving: {brand_name}</h4>
+                    <p style="color: #94a3b8; margin: 0; font-size: 0.9rem;">
+                        Ask me to change colors, update typography, shift tone, modernize the style, or suggest improvements!
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
+            
+            with col_creativity:
+                st.markdown("**🎨 Creativity Level**")
+                creativity_level = st.slider(
+                    "Creativity",
+                    min_value=0.0,
+                    max_value=2.0,
+                    value=st.session_state.get('evolution_creativity', 0.7),
+                    step=0.1,
+                    key="creativity_slider",
+                    help="Low = Safe, predictable suggestions | High = Bold, experimental ideas",
+                    label_visibility="collapsed"
+                )
+                st.session_state['evolution_creativity'] = creativity_level
+                
+                creativity_labels = {
+                    (0.0, 0.3): "🔒 Conservative",
+                    (0.3, 0.6): "⚖️ Balanced",
+                    (0.6, 1.0): "🎯 Creative",
+                    (1.0, 1.5): "🚀 Bold",
+                    (1.5, 2.1): "🔥 Experimental"
+                }
+                label = "🎯 Creative"
+                for (low, high), lbl in creativity_labels.items():
+                    if low <= creativity_level < high:
+                        label = lbl
+                        break
+                st.caption(f"Mode: {label}")
             
             # Quick evolution prompts
             st.markdown("**Quick Actions:**")
@@ -3155,10 +3187,12 @@ If they ask for improvements, provide numbered suggestions with clear before/aft
                 
                 with st.chat_message("assistant"):
                     with st.spinner("Thinking about your brand evolution..."):
+                        creativity = st.session_state.get('evolution_creativity', 0.7)
                         response = chat_with_agent(
                             gemini_client,
                             agent.get('system_prompt', '') + "\n\nYou are a brand evolution specialist. Help users refine and improve their brand identity with specific, actionable suggestions.",
-                            messages
+                            messages,
+                            temperature=creativity
                         )
                     st.markdown(response)
                 
