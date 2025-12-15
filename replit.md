@@ -50,7 +50,7 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **AgentForge Integration via Shared Object Storage**:
   - Agent fetched from AgentForge's Object Storage bucket (added via "Add Bucket to Repl")
   - Uses default ObjectStorageClient() to access shared bucket
-  - **NeuroSemiotic Brand Architect** agent loaded from `public/agents/agent_4.json`
+  - **Cognitive Brand Systems Architect** agent loaded from `public/agents/agent_7.json`
   - Fallback to HTTP API or default agent if unavailable
 - AgentForge URL: https://agent-forge-CadillacMojo.replit.app
 - AgentForge Bucket: replit-objstore-5b0599cc-f13a-477b-bf14-7b12657d2336
