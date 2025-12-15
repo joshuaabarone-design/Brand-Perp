@@ -29,6 +29,15 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Creativity Slider for Evolve Tab**: Adjustable temperature control (0.0-2.0)
   - Modes: Conservative, Balanced, Creative, Bold, Experimental
   - Controls how adventurous AI suggestions are
+- **Brand Inspiration Text Scraping & Sub-Agent Analysis**:
+  - Scrapes not just images but also text/wording from inspiration websites
+  - Extracts: headlines, taglines, key messaging, CTAs, and value propositions
+  - Uses meta tags (og:title, og:description) as fallbacks for robust extraction
+  - **Epistemic Signal Architect** sub-agent (Agent ID 8) analyzes brand messaging
+  - Sub-agent analyzes linguistic patterns, tone, cognitive triggers, and brand personality
+  - Sub-agent report is integrated into master brand analysis for comprehensive insights
+  - UI displays scraped text in expandable section with re-analyze capability
+- **Output Template System**: Import custom templates for guideline exports with placeholders
 
 **Dec 4, 2025 Updates**:
 - **Brand Inspiration URL Scraping**: Added ability to scrape brand inspiration from website URLs

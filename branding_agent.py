@@ -684,6 +684,140 @@ def refresh_agent_from_agentforge(agent_id: int = 7, storage_client=None) -> Opt
         return agent
     return None
 
+def get_sub_agent(agent_id: int, storage_client=None) -> Optional[Dict[str, Any]]:
+    """Fetch a sub-agent from AgentForge for specialized analysis tasks"""
+    # Check if already cached in session
+    cache_key = f'sub_agent_{agent_id}'
+    if cache_key in st.session_state:
+        return st.session_state[cache_key]
+    
+    # Fetch the sub-agent
+    sub_agent = fetch_agent_from_agentforge(agent_id, storage_client)
+    if sub_agent:
+        st.session_state[cache_key] = sub_agent
+        print(f"Loaded sub-agent: {sub_agent.get('name', 'Unknown')} (ID: {agent_id})")
+    return sub_agent
+
+def analyze_brand_text_with_subagent(gemini_client, scraped_text: Dict[str, Any], brand_name: str, storage_client=None) -> Dict[str, Any]:
+    """
+    Use the Epistemic Signal Architect sub-agent to analyze scraped brand text/wording.
+    Returns analysis that will be reported to the master agent.
+    """
+    if not gemini_client:
+        return {'error': 'AI client not available', 'analysis': ''}
+    
+    # Fetch the Epistemic Signal Architect sub-agent (ID 8 - adjust if different)
+    sub_agent = get_sub_agent(agent_id=8, storage_client=storage_client)
+    
+    # Build the sub-agent system prompt
+    if sub_agent:
+        sub_agent_prompt = sub_agent.get('system_prompt', '')
+        sub_agent_name = sub_agent.get('name', 'Epistemic Signal Architect')
+    else:
+        # Fallback prompt if agent not found
+        sub_agent_name = 'Epistemic Signal Architect'
+        sub_agent_prompt = """You are the Epistemic Signal Architect, a specialized AI sub-agent focused on analyzing brand messaging, language patterns, and communication signals.
+
+Your expertise includes:
+- Deconstructing brand narratives and identifying core messaging pillars
+- Analyzing linguistic patterns, tone, and voice characteristics
+- Identifying cognitive triggers and persuasion techniques in copy
+- Mapping information architecture and message hierarchy
+- Detecting brand personality signals embedded in language
+- Evaluating clarity, consistency, and emotional resonance of messaging"""
+    
+    # Compile the scraped text for analysis
+    text_summary = f"""
+BRAND INSPIRATION TEXT ANALYSIS REQUEST
+
+Inspiration Source: {brand_name}
+
+HEADLINES FOUND:
+{chr(10).join(['- ' + h for h in scraped_text.get('headlines', [])]) or 'None found'}
+
+TAGLINES/SLOGANS:
+{chr(10).join(['- ' + t for t in scraped_text.get('taglines', [])]) or 'None found'}
+
+KEY MESSAGING:
+{chr(10).join(['- ' + m for m in scraped_text.get('key_messaging', [])]) or 'None found'}
+
+CALLS TO ACTION:
+{chr(10).join(['- ' + c for c in scraped_text.get('calls_to_action', [])]) or 'None found'}
+
+VALUE PROPOSITIONS:
+{chr(10).join(['- ' + v for v in scraped_text.get('value_propositions', [])]) or 'None found'}
+"""
+    
+    analysis_prompt = f"""As the {sub_agent_name}, analyze the following brand text/wording scraped from an inspiration website.
+
+{text_summary}
+
+Provide a comprehensive analysis covering:
+
+1. **MESSAGING ARCHITECTURE**: What is the core message hierarchy? What's the primary value proposition?
+
+2. **LINGUISTIC PATTERNS**: What tone and voice characteristics are present? (formal/casual, technical/simple, etc.)
+
+3. **COGNITIVE TRIGGERS**: What persuasion techniques or emotional triggers are used in the copy?
+
+4. **BRAND PERSONALITY SIGNALS**: What personality traits come through in the language? (innovative, trustworthy, playful, etc.)
+
+5. **COMMUNICATION STYLE INSIGHTS**: What can we learn about their communication approach?
+
+6. **ACTIONABLE RECOMMENDATIONS**: What specific messaging elements could be adapted or inspired from for our client's brand?
+
+Provide your analysis in a structured format that can be integrated into the master brand analysis report."""
+
+    try:
+        # Get selected model from session
+        selected_provider = st.session_state.get('ai_provider', 'gemini')
+        selected_model = st.session_state.get('ai_model', 'gemini-2.5-flash')
+        
+        if selected_provider == 'grok':
+            # Use Grok via OpenAI SDK
+            from openai import OpenAI
+            xai_key = os.environ.get('XAI_API_KEY')
+            if xai_key:
+                xai_client = OpenAI(api_key=xai_key, base_url="https://api.x.ai/v1")
+                response = xai_client.chat.completions.create(
+                    model=selected_model,
+                    messages=[
+                        {"role": "system", "content": sub_agent_prompt},
+                        {"role": "user", "content": analysis_prompt}
+                    ],
+                    max_tokens=4000,
+                    temperature=0.6
+                )
+                analysis_text = response.choices[0].message.content
+            else:
+                return {'error': 'Grok API key not available', 'analysis': ''}
+        else:
+            # Use Gemini
+            response = gemini_client.models.generate_content(
+                model=selected_model,
+                contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
+                config={
+                    'max_output_tokens': 4000,
+                    'temperature': 0.6
+                }
+            )
+            analysis_text = response.text if hasattr(response, 'text') else str(response)
+        
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': analysis_text,
+            'source_text': scraped_text,
+            'error': None
+        }
+        
+    except Exception as e:
+        print(f"Error in sub-agent analysis: {e}")
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': '',
+            'error': str(e)
+        }
+
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
     """Research brand information using Gemini AI"""
     if not client:
@@ -878,7 +1012,7 @@ Generated with Brand Forge AI - Your AI Branding Partner
     return content
 
 def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
-    """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, and brand elements"""
+    """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, brand elements, and text/wording"""
     import cloudscraper
     
     result = {
@@ -887,6 +1021,13 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         'colors': [],
         'brand_elements': {},
         'imagery_style': {},
+        'brand_text': {
+            'headlines': [],
+            'taglines': [],
+            'key_messaging': [],
+            'calls_to_action': [],
+            'value_propositions': []
+        },
         'error': None
     }
     
@@ -1089,6 +1230,112 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             colors.update(hex_colors)
         
         result['colors'] = list(colors)[:10]
+        
+        # Extract brand text/wording with robust fallbacks
+        headlines = []
+        taglines = []
+        key_messaging = []
+        calls_to_action = []
+        value_propositions = []
+        
+        # Extract headlines from h1, h2, h3 tags
+        for tag in soup.find_all(['h1', 'h2', 'h3']):
+            text = tag.get_text().strip()
+            if text and len(text) > 3 and len(text) < 200:
+                if tag.name == 'h1':
+                    headlines.append(text)
+                else:
+                    key_messaging.append(text)
+        
+        # Fallback: Extract from meta tags if no headlines found
+        if not headlines:
+            og_title = soup.find('meta', property='og:title')
+            if og_title and og_title.get('content'):
+                headlines.append(og_title.get('content'))
+        
+        # Extract description from meta tags as potential tagline
+        meta_desc = soup.find('meta', attrs={'name': 'description'})
+        og_desc = soup.find('meta', property='og:description')
+        if meta_desc and meta_desc.get('content'):
+            desc = meta_desc.get('content').strip()
+            if desc and len(desc) > 10 and len(desc) < 200:
+                taglines.append(desc)
+        if og_desc and og_desc.get('content'):
+            desc = og_desc.get('content').strip()
+            if desc and len(desc) > 10 and len(desc) < 200 and desc not in taglines:
+                taglines.append(desc)
+        
+        # Look for taglines in specific areas with expanded selectors
+        tagline_selectors = [
+            '.tagline', '.slogan', '.subtitle', '.hero-text', '.lead',
+            '[class*="tagline"]', '[class*="slogan"]', '[class*="subtitle"]',
+            '[class*="hero"] p', '[class*="banner"] p', '[class*="intro"] p',
+            'header p', '.hero p', '.banner p', '.jumbotron p', '.masthead p',
+            '[class*="headline"]', '[class*="heading"]', '.subheading', '.sub-title'
+        ]
+        for selector in tagline_selectors:
+            try:
+                for elem in soup.select(selector)[:5]:
+                    text = elem.get_text().strip()
+                    if text and len(text) > 10 and len(text) < 150:
+                        taglines.append(text)
+            except:
+                continue
+        
+        # Extract CTAs from buttons and links with action words
+        cta_patterns = ['get started', 'sign up', 'learn more', 'try', 'start', 
+                       'join', 'discover', 'explore', 'shop', 'buy', 'contact',
+                       'subscribe', 'download', 'free', 'demo', 'book', 'schedule',
+                       'request', 'order', 'view', 'see', 'watch', 'read', 'find']
+        for elem in soup.find_all(['button', 'a']):
+            text = elem.get_text().strip().lower()
+            if text and len(text) > 2 and len(text) < 50:
+                if any(cta in text for cta in cta_patterns):
+                    calls_to_action.append(elem.get_text().strip())
+        
+        # Look for value propositions in specific patterns with expanded selectors
+        value_selectors = [
+            '.feature', '.benefit', '.value', '.advantage', '.why',
+            '[class*="feature"]', '[class*="benefit"]', '[class*="value"]',
+            '[class*="usp"]', '[class*="selling-point"]', '[class*="highlight"]',
+            '.card h3', '.card h4', '.feature-title', 'li strong',
+            '[class*="service"] h3', '[class*="product"] h3', '.grid h3', '.grid h4'
+        ]
+        for selector in value_selectors:
+            try:
+                for elem in soup.select(selector)[:10]:
+                    text = elem.get_text().strip()
+                    if text and len(text) > 5 and len(text) < 200:
+                        value_propositions.append(text)
+            except:
+                continue
+        
+        # Extract key paragraphs near the top of the page
+        main_content = soup.find('main') or soup.find('article') or soup.find('body')
+        if main_content:
+            for p in main_content.find_all('p')[:15]:
+                text = p.get_text().strip()
+                if text and len(text) > 30 and len(text) < 500:
+                    # Check if it seems like marketing copy
+                    marketing_words = ['we', 'our', 'your', 'help', 'best', 'leading', 'innovative', 
+                                      'solution', 'mission', 'vision', 'believe', 'committed', 'dedicated',
+                                      'transform', 'revolutionize', 'empower', 'trusted', 'expert']
+                    if any(word in text.lower() for word in marketing_words):
+                        key_messaging.append(text)
+        
+        # Fallback: Sample first few paragraphs if no marketing copy found
+        if not key_messaging and main_content:
+            for p in main_content.find_all('p')[:5]:
+                text = p.get_text().strip()
+                if text and len(text) > 50 and len(text) < 400:
+                    key_messaging.append(text)
+        
+        # Deduplicate and limit
+        result['brand_text']['headlines'] = list(dict.fromkeys(headlines))[:5]
+        result['brand_text']['taglines'] = list(dict.fromkeys(taglines))[:5]
+        result['brand_text']['key_messaging'] = list(dict.fromkeys(key_messaging))[:10]
+        result['brand_text']['calls_to_action'] = list(dict.fromkeys(calls_to_action))[:8]
+        result['brand_text']['value_propositions'] = list(dict.fromkeys(value_propositions))[:8]
         
         logo_candidates = []
         for img in soup.find_all('img'):
@@ -2279,6 +2526,10 @@ def render_sidebar(db_engine, agent):
             st.session_state.brand_guidelines = {}
             st.session_state.uploaded_brand_images = []
             st.session_state.inspiration_results = {}
+            st.session_state.inspiration_images = []
+            st.session_state.scraped_brand_data = []
+            st.session_state.inspiration_text_analysis = {}
+            st.session_state.output_template = ''
             st.session_state.chat_history = []
             st.rerun()
         
@@ -2412,6 +2663,9 @@ def main():
     
     if 'scraped_brand_data' not in st.session_state:
         st.session_state.scraped_brand_data = []
+    
+    if 'inspiration_text_analysis' not in st.session_state:
+        st.session_state.inspiration_text_analysis = {}
     
     agent = st.session_state.agent
     
@@ -2698,6 +2952,41 @@ Most brand projects work great with manually uploaded assets!
                 else:
                     st.warning("No downloadable images found. Try different URLs.")
                 
+                # Run sub-agent text analysis on scraped brand text
+                all_brand_text = {
+                    'headlines': [],
+                    'taglines': [],
+                    'key_messaging': [],
+                    'calls_to_action': [],
+                    'value_propositions': []
+                }
+                
+                for scraped in st.session_state.scraped_brand_data:
+                    brand_text = scraped.get('brand_text', {})
+                    for key in all_brand_text:
+                        all_brand_text[key].extend(brand_text.get(key, []))
+                
+                # Check if there's text to analyze
+                has_text = any(len(v) > 0 for v in all_brand_text.values())
+                
+                if has_text and gemini_client:
+                    with st.spinner("🤖 Epistemic Signal Architect analyzing brand messaging..."):
+                        storage_client = st.session_state.get('storage_client')
+                        inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                        
+                        text_analysis = analyze_brand_text_with_subagent(
+                            gemini_client, 
+                            all_brand_text, 
+                            inspiration_source,
+                            storage_client
+                        )
+                        
+                        if text_analysis.get('analysis'):
+                            st.session_state.inspiration_text_analysis = text_analysis
+                            st.success(f"✅ {text_analysis.get('sub_agent_name', 'Sub-agent')} completed text analysis!")
+                        elif text_analysis.get('error'):
+                            st.warning(f"Text analysis incomplete: {text_analysis['error']}")
+                
                 st.rerun()
         
         if st.session_state.inspiration_images:
@@ -2735,6 +3024,7 @@ Most brand projects work great with manually uploaded assets!
                 if st.button("🗑️ Clear Inspiration Images", key="clear_inspiration"):
                     st.session_state.inspiration_images = []
                     st.session_state.scraped_brand_data = []
+                    st.session_state.inspiration_text_analysis = {}
                     st.rerun()
             with col_info:
                 st.caption(f"{len(st.session_state.inspiration_images)} images from {len(st.session_state.scraped_brand_data)} source(s)")
@@ -2780,6 +3070,98 @@ Most brand projects work great with manually uploaded assets!
                             st.markdown(insight)
                     else:
                         st.caption("General brand imagery detected")
+        
+        # Display scraped text from inspiration sites
+        if st.session_state.scraped_brand_data:
+            all_brand_text = {
+                'headlines': [],
+                'taglines': [],
+                'key_messaging': [],
+                'calls_to_action': [],
+                'value_propositions': []
+            }
+            
+            for scraped in st.session_state.scraped_brand_data:
+                brand_text = scraped.get('brand_text', {})
+                for key in all_brand_text:
+                    all_brand_text[key].extend(brand_text.get(key, []))
+            
+            has_text = any(len(v) > 0 for v in all_brand_text.values())
+            
+            if has_text:
+                with st.expander("📝 Scraped Brand Messaging", expanded=False):
+                    if all_brand_text.get('headlines'):
+                        st.markdown("**Headlines:**")
+                        for h in list(dict.fromkeys(all_brand_text['headlines']))[:5]:
+                            st.markdown(f"- {h}")
+                    
+                    if all_brand_text.get('taglines'):
+                        st.markdown("**Taglines/Slogans:**")
+                        for t in list(dict.fromkeys(all_brand_text['taglines']))[:5]:
+                            st.markdown(f"- _{t}_")
+                    
+                    if all_brand_text.get('key_messaging'):
+                        st.markdown("**Key Messaging:**")
+                        for m in list(dict.fromkeys(all_brand_text['key_messaging']))[:5]:
+                            st.markdown(f"- {m[:150]}...")
+                    
+                    if all_brand_text.get('calls_to_action'):
+                        st.markdown("**Calls to Action:**")
+                        ctas = list(dict.fromkeys(all_brand_text['calls_to_action']))[:6]
+                        st.markdown(" | ".join([f"`{cta}`" for cta in ctas]))
+                    
+                    if all_brand_text.get('value_propositions'):
+                        st.markdown("**Value Propositions:**")
+                        for v in list(dict.fromkeys(all_brand_text['value_propositions']))[:5]:
+                            st.markdown(f"- {v}")
+        
+        # Display sub-agent text analysis
+        if st.session_state.inspiration_text_analysis.get('analysis'):
+            st.markdown("---")
+            analysis_data = st.session_state.inspiration_text_analysis
+            sub_agent_name = analysis_data.get('sub_agent_name', 'Epistemic Signal Architect')
+            
+            st.markdown(f"### 🤖 {sub_agent_name} Analysis")
+            st.markdown('<p style="color: #94a3b8;">Sub-agent report on brand messaging patterns</p>', unsafe_allow_html=True)
+            
+            with st.expander("📊 View Full Text Analysis", expanded=True):
+                st.markdown(analysis_data['analysis'])
+            
+            col_clear_analysis, col_rerun = st.columns(2)
+            with col_clear_analysis:
+                if st.button("🗑️ Clear Analysis", key="clear_text_analysis"):
+                    st.session_state.inspiration_text_analysis = {}
+                    st.rerun()
+            with col_rerun:
+                if st.button("🔄 Re-analyze Text", key="rerun_text_analysis"):
+                    if st.session_state.scraped_brand_data and gemini_client:
+                        all_text = {
+                            'headlines': [],
+                            'taglines': [],
+                            'key_messaging': [],
+                            'calls_to_action': [],
+                            'value_propositions': []
+                        }
+                        for scraped in st.session_state.scraped_brand_data:
+                            brand_text = scraped.get('brand_text', {})
+                            for key in all_text:
+                                all_text[key].extend(brand_text.get(key, []))
+                        
+                        with st.spinner(f"🤖 {sub_agent_name} re-analyzing..."):
+                            storage_client = st.session_state.get('storage_client')
+                            inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                            
+                            new_analysis = analyze_brand_text_with_subagent(
+                                gemini_client, 
+                                all_text, 
+                                inspiration_source,
+                                storage_client
+                            )
+                            
+                            if new_analysis.get('analysis'):
+                                st.session_state.inspiration_text_analysis = new_analysis
+                                st.success("Analysis updated!")
+                                st.rerun()
         
         st.markdown("---")
         
@@ -2967,6 +3349,21 @@ Please incorporate these aesthetic elements into your brand analysis and guideli
 - Overall brand feeling and emotional resonance
 """
                     
+                    # Include sub-agent text analysis if available
+                    subagent_report = ""
+                    if st.session_state.inspiration_text_analysis.get('analysis'):
+                        subagent_name = st.session_state.inspiration_text_analysis.get('sub_agent_name', 'Epistemic Signal Architect')
+                        subagent_analysis = st.session_state.inspiration_text_analysis.get('analysis', '')
+                        subagent_report = f"""
+
+**SUB-AGENT REPORT: {subagent_name}**
+The following messaging analysis was prepared by the {subagent_name} sub-agent who analyzed the brand text/wording from inspiration websites:
+
+{subagent_analysis[:3000]}
+
+Please integrate these messaging insights into your brand analysis and guidelines recommendations. The sub-agent has identified key linguistic patterns, tone characteristics, and messaging strategies that should inform the brand voice and communication guidelines.
+"""
+                    
                     # Build comprehensive analysis prompt
                     depth_prompts = {
                         "Quick Analysis": "Provide a concise brand analysis with key insights.",
@@ -2986,6 +3383,7 @@ Analyze this brand and create a comprehensive brand profile:
 {website_context}
 {f"**Visual Asset Analysis:**{visual_analysis}" if visual_analysis else ""}
 {inspiration_context}
+{subagent_report}
 
 {depth_prompts[analysis_depth]}
 
