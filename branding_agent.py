@@ -1178,8 +1178,55 @@ def render_dynamic_form(input_schema: List[Dict]) -> Dict:
     
     return user_inputs
 
-def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, str]], temperature: float = 0.7) -> str:
-    """Send message to agent and get response using Gemini AI"""
+def chat_with_grok(grok_client: OpenAI, system_prompt: str, messages: List[Dict[str, str]], temperature: float = 0.7) -> str:
+    """Send message to Grok and get response"""
+    from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
+    
+    def is_rate_limit_error(exception: BaseException) -> bool:
+        error_msg = str(exception)
+        return ("429" in error_msg or "rate limit" in error_msg.lower())
+    
+    @retry(
+        stop=stop_after_attempt(5),
+        wait=wait_exponential(multiplier=1, min=2, max=30),
+        retry=retry_if_exception(is_rate_limit_error),
+        reraise=True
+    )
+    def _make_request():
+        selected_model = st.session_state.get('grok_model', 'grok-3')
+        
+        # Build messages for OpenAI-compatible API
+        chat_messages = []
+        if system_prompt and system_prompt.strip():
+            chat_messages.append({"role": "system", "content": system_prompt})
+        
+        for msg in messages:
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
+            if role in ["user", "assistant", "system"]:
+                chat_messages.append({"role": role, "content": content})
+        
+        response = grok_client.chat.completions.create(
+            model=selected_model,
+            messages=chat_messages,
+            temperature=temperature,
+            max_tokens=2000
+        )
+        
+        if response.choices and len(response.choices) > 0:
+            return response.choices[0].message.content
+        return "I apologize, but I couldn't generate a response. Please try again."
+    
+    try:
+        return _make_request()
+    except Exception as e:
+        import traceback
+        error_details = traceback.format_exc()
+        print(f"Error in chat_with_grok: {error_details}")
+        return f"I encountered an error: {str(e)}. Please try again or contact support if this persists."
+
+def chat_with_gemini(gemini_client, system_prompt: str, messages: List[Dict[str, str]], temperature: float = 0.7) -> str:
+    """Send message to Gemini AI and get response"""
     from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception
     
     def is_rate_limit_error(exception: BaseException) -> bool:
@@ -1230,8 +1277,17 @@ def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, 
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
-        print(f"Error in chat_with_agent: {error_details}")
+        print(f"Error in chat_with_gemini: {error_details}")
         return f"I encountered an error: {str(e)}. Please try again or contact support if this persists."
+
+def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, str]], temperature: float = 0.7, grok_client: OpenAI = None) -> str:
+    """Send message to selected AI provider and get response"""
+    provider = st.session_state.get('ai_provider', 'Gemini (Google)')
+    
+    if provider == "Grok (xAI)" and grok_client:
+        return chat_with_grok(grok_client, system_prompt, messages, temperature)
+    else:
+        return chat_with_gemini(gemini_client, system_prompt, messages, temperature)
 
 def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -> Optional[str]:
     """Generate a branding image using Grok Aurora (grok-2-image-1212)"""
@@ -1964,41 +2020,79 @@ def render_sidebar(db_engine, agent):
                 else:
                     st.warning("Could not fetch agent from AgentForge. Using local agent.")
         
-        # Gemini Model Selection
+        # AI Provider and Model Selection
         st.markdown("---")
         st.markdown("### AI Model")
         
-        gemini_models = [
-            "gemini-2.5-flash",
-            "gemini-2.5-pro",
-            "gemini-2.0-flash",
-            "gemini-2.0-flash-lite",
-            "gemini-1.5-pro",
-            "gemini-1.5-flash",
-            "gemini-1.5-flash-8b"
-        ]
-        
-        current_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
-        selected_model = st.selectbox(
-            "Select Gemini Model",
-            gemini_models,
-            index=gemini_models.index(current_model) if current_model in gemini_models else 0,
-            key="gemini_model_selector",
-            help="Choose which Gemini model to use for AI features"
+        # Provider selection
+        providers = ["Gemini (Google)", "Grok (xAI)"]
+        current_provider = st.session_state.get('ai_provider', 'Gemini (Google)')
+        selected_provider = st.selectbox(
+            "AI Provider",
+            providers,
+            index=providers.index(current_provider) if current_provider in providers else 0,
+            key="ai_provider_selector",
+            help="Choose between Gemini (Google) or Grok (xAI) for text features"
         )
-        st.session_state['gemini_model'] = selected_model
+        st.session_state['ai_provider'] = selected_provider
         
-        # Model info
-        model_info = {
-            "gemini-2.5-flash": "⚡ Fast & efficient (recommended)",
-            "gemini-2.5-pro": "🧠 Most capable, slower",
-            "gemini-2.0-flash": "⚡ Fast multimodal",
-            "gemini-2.0-flash-lite": "💨 Ultra-fast, lighter",
-            "gemini-1.5-pro": "🧠 Advanced reasoning",
-            "gemini-1.5-flash": "⚡ Balanced speed/quality",
-            "gemini-1.5-flash-8b": "💨 Fastest, basic tasks"
-        }
-        st.caption(model_info.get(selected_model, ""))
+        # Model selection based on provider
+        if selected_provider == "Gemini (Google)":
+            gemini_models = [
+                "gemini-2.5-flash",
+                "gemini-2.5-pro",
+                "gemini-2.0-flash",
+                "gemini-2.0-flash-lite",
+                "gemini-1.5-pro",
+                "gemini-1.5-flash",
+                "gemini-1.5-flash-8b"
+            ]
+            
+            current_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
+            selected_model = st.selectbox(
+                "Select Model",
+                gemini_models,
+                index=gemini_models.index(current_model) if current_model in gemini_models else 0,
+                key="gemini_model_selector",
+                help="Choose which Gemini model to use"
+            )
+            st.session_state['gemini_model'] = selected_model
+            
+            model_info = {
+                "gemini-2.5-flash": "⚡ Fast & efficient (recommended)",
+                "gemini-2.5-pro": "🧠 Most capable, slower",
+                "gemini-2.0-flash": "⚡ Fast multimodal",
+                "gemini-2.0-flash-lite": "💨 Ultra-fast, lighter",
+                "gemini-1.5-pro": "🧠 Advanced reasoning",
+                "gemini-1.5-flash": "⚡ Balanced speed/quality",
+                "gemini-1.5-flash-8b": "💨 Fastest, basic tasks"
+            }
+            st.caption(model_info.get(selected_model, ""))
+        else:
+            grok_models = [
+                "grok-3",
+                "grok-3-fast",
+                "grok-2",
+                "grok-2-mini"
+            ]
+            
+            current_model = st.session_state.get('grok_model', 'grok-3')
+            selected_model = st.selectbox(
+                "Select Model",
+                grok_models,
+                index=grok_models.index(current_model) if current_model in grok_models else 0,
+                key="grok_model_selector",
+                help="Choose which Grok model to use"
+            )
+            st.session_state['grok_model'] = selected_model
+            
+            model_info = {
+                "grok-3": "🧠 Most capable Grok model",
+                "grok-3-fast": "⚡ Fast version of Grok 3",
+                "grok-2": "🎯 Balanced performance",
+                "grok-2-mini": "💨 Fastest, lighter"
+            }
+            st.caption(model_info.get(selected_model, ""))
         
         # Authentication section
         st.markdown("---")
@@ -2822,12 +2916,13 @@ Please provide:
 Be specific and actionable in your recommendations.
 """
                     
-                    # Get analysis from Gemini
+                    # Get analysis from selected AI provider
                     messages = [{"role": "user", "content": analysis_prompt}]
                     analysis_result = chat_with_agent(
                         gemini_client,
                         agent.get('system_prompt', '') + "\n\nYou are an expert brand strategist. Analyze brands deeply and provide actionable insights.",
-                        messages
+                        messages,
+                        grok_client=grok_client
                     )
                     
                     st.session_state.brand_analysis = analysis_result
@@ -3231,7 +3326,8 @@ If they ask for improvements, provide numbered suggestions with clear before/aft
                             gemini_client,
                             agent.get('system_prompt', '') + "\n\nYou are a brand evolution specialist. Help users refine and improve their brand identity with specific, actionable suggestions.",
                             messages,
-                            temperature=creativity
+                            temperature=creativity,
+                            grok_client=grok_client
                         )
                     st.markdown(response)
                 

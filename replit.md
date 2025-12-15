@@ -21,8 +21,9 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Database Persistence**: Save guidelines to Supabase
 
 **Dec 15, 2025 Updates**:
-- **Gemini Model Selector**: Added sidebar dropdown to choose any Gemini model
-  - Available models: gemini-2.5-flash (default), gemini-2.5-pro, gemini-2.0-flash, gemini-2.0-flash-lite, gemini-1.5-pro, gemini-1.5-flash, gemini-1.5-flash-8b
+- **AI Provider Selection**: Choose between Gemini (Google) or Grok (xAI) for text/chat features
+  - Gemini models: gemini-2.5-flash (default), gemini-2.5-pro, gemini-2.0-flash, gemini-2.0-flash-lite, gemini-1.5-pro, gemini-1.5-flash, gemini-1.5-flash-8b
+  - Grok models: grok-3, grok-3-fast, grok-2, grok-2-mini
   - Model selection persists during session and applies to all AI features
   - Each model shows helpful description (Fast, Capable, etc.)
 - **Creativity Slider for Evolve Tab**: Adjustable temperature control (0.0-2.0)
