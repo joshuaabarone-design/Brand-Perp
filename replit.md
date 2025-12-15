@@ -1,7 +1,7 @@
 # Brand Forge AI
 
 ## Overview
-This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (gemini-2.5-flash) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
+This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (user-selectable models including gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash, etc.) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Recent Changes (Dec 2, 2025)
 **Complete Workflow Redesign - Brand Evolution Focus**:
@@ -19,6 +19,15 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Apply Suggestions**: One-click to apply evolution suggestions to guidelines
 - **Guidelines Export**: Export as Markdown or Text files
 - **Database Persistence**: Save guidelines to Supabase
+
+**Dec 15, 2025 Updates**:
+- **Gemini Model Selector**: Added sidebar dropdown to choose any Gemini model
+  - Available models: gemini-2.5-flash (default), gemini-2.5-pro, gemini-2.0-flash, gemini-2.0-flash-lite, gemini-1.5-pro, gemini-1.5-flash, gemini-1.5-flash-8b
+  - Model selection persists during session and applies to all AI features
+  - Each model shows helpful description (Fast, Capable, etc.)
+- **Creativity Slider for Evolve Tab**: Adjustable temperature control (0.0-2.0)
+  - Modes: Conservative, Balanced, Creative, Bold, Experimental
+  - Controls how adventurous AI suggestions are
 
 **Dec 4, 2025 Updates**:
 - **Brand Inspiration URL Scraping**: Added ability to scrape brand inspiration from website URLs
