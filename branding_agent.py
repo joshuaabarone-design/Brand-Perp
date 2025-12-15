@@ -739,8 +739,9 @@ Provide specific, visual details about the brand's identity."""
     prompt = search_prompts.get(search_type, search_prompts["general"])
     
     try:
+        selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
         response = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=selected_model,
             contents=prompt,
             config={
                 "temperature": 0.3,
@@ -753,7 +754,7 @@ Provide specific, visual details about the brand's identity."""
         return {
             "content": content,
             "citations": [],
-            "model": "gemini-2.5-flash",
+            "model": selected_model,
             "search_type": search_type
         }
     except Exception as e:
@@ -1210,8 +1211,9 @@ def chat_with_agent(gemini_client, system_prompt: str, messages: List[Dict[str, 
         
         full_prompt = combined_prompt + conversation + "Assistant:"
         
+        selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
         response = gemini_client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=selected_model,
             contents=full_prompt,
             config=types.GenerateContentConfig(
                 max_output_tokens=2000,
@@ -1378,8 +1380,9 @@ Create detailed brand guidelines for each category. Keep responses concise but c
 5. Logo_Usage: Logo placement and usage guidelines.
 6. Other_Guidelines: Additional brand standards."""
 
+            selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
             response = gemini_client.models.generate_content(
-                model="gemini-2.5-flash",
+                model=selected_model,
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -1960,6 +1963,42 @@ def render_sidebar(db_engine, agent):
                     st.rerun()
                 else:
                     st.warning("Could not fetch agent from AgentForge. Using local agent.")
+        
+        # Gemini Model Selection
+        st.markdown("---")
+        st.markdown("### AI Model")
+        
+        gemini_models = [
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
+            "gemini-2.0-flash-lite",
+            "gemini-1.5-pro",
+            "gemini-1.5-flash",
+            "gemini-1.5-flash-8b"
+        ]
+        
+        current_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
+        selected_model = st.selectbox(
+            "Select Gemini Model",
+            gemini_models,
+            index=gemini_models.index(current_model) if current_model in gemini_models else 0,
+            key="gemini_model_selector",
+            help="Choose which Gemini model to use for AI features"
+        )
+        st.session_state['gemini_model'] = selected_model
+        
+        # Model info
+        model_info = {
+            "gemini-2.5-flash": "⚡ Fast & efficient (recommended)",
+            "gemini-2.5-pro": "🧠 Most capable, slower",
+            "gemini-2.0-flash": "⚡ Fast multimodal",
+            "gemini-2.0-flash-lite": "💨 Ultra-fast, lighter",
+            "gemini-1.5-pro": "🧠 Advanced reasoning",
+            "gemini-1.5-flash": "⚡ Balanced speed/quality",
+            "gemini-1.5-flash-8b": "💨 Fastest, basic tasks"
+        }
+        st.caption(model_info.get(selected_model, ""))
         
         # Authentication section
         st.markdown("---")
