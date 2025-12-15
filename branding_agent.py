@@ -2308,6 +2308,10 @@ def render_sidebar(db_engine, agent):
                             guidelines = brand_data.get('guidelines', {})
                             brand_info = brand_data.get('brand_info', {})
                             
+                            # Extract and restore output template if saved
+                            saved_template = guidelines.pop('output_template', '') if 'output_template' in guidelines else ''
+                            st.session_state.output_template = saved_template
+                            
                             st.session_state.brand_guidelines = guidelines
                             
                             if brand_info:
@@ -3327,7 +3331,8 @@ Be specific and actionable in your recommendations.
                                 'Tone & Voice': tone_voice,
                                 'Visual Style': visual_style,
                                 'Logo Usage': logo_usage,
-                                'Other Guidelines': other_guidelines
+                                'Other Guidelines': other_guidelines,
+                                'output_template': st.session_state.get('output_template', '')
                             }
                             profile = st.session_state.brand_profile
                             brand_info = {
