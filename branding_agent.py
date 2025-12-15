@@ -1325,8 +1325,8 @@ def generate_brand_image(client: OpenAI, prompt: str, size: str = "1024x1024") -
         st.error(f"Image generation failed: {str(e)}")
         return None
 
-def analyze_image_with_guidelines(grok_client: OpenAI, image_base64: str, guidelines: Dict[str, str]) -> str:
-    """Analyze an image against brand guidelines using Grok Vision"""
+def analyze_image_with_guidelines(gemini_client, image_base64: str, guidelines: Dict[str, str]) -> str:
+    """Analyze an image against brand guidelines using Gemini Vision"""
     from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
     
     @retry(
@@ -1351,36 +1351,41 @@ def analyze_image_with_guidelines(grok_client: OpenAI, image_base64: str, guidel
 
 Be specific and constructive in your feedback."""
 
+        # Extract base64 data
         if image_base64.startswith('data:'):
-            image_url = image_base64
+            parts = image_base64.split(',', 1)
+            if len(parts) == 2:
+                base64_data = parts[1]
+            else:
+                base64_data = image_base64
         else:
-            image_url = f"data:image/png;base64,{image_base64}"
-
-        response = grok_client.chat.completions.create(
-            model="grok-2-vision-1212",
-            messages=[
+            base64_data = image_base64
+        
+        # Use Gemini vision model
+        selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
+        
+        response = gemini_client.models.generate_content(
+            model=selected_model,
+            contents=[
                 {
-                    "role": "user",
-                    "content": [
+                    "parts": [
+                        {"text": analysis_prompt},
                         {
-                            "type": "image_url",
-                            "image_url": {
-                                "url": image_url,
-                                "detail": "high"
+                            "inline_data": {
+                                "mime_type": "image/png",
+                                "data": base64_data
                             }
-                        },
-                        {
-                            "type": "text",
-                            "text": analysis_prompt
                         }
                     ]
                 }
             ],
-            max_tokens=2000
+            config=types.GenerateContentConfig(
+                max_output_tokens=2000
+            )
         )
         
-        if response.choices and len(response.choices) > 0:
-            return response.choices[0].message.content
+        if response.text:
+            return response.text
         return "I couldn't analyze the image. Please try again."
     
     try:
@@ -2812,12 +2817,12 @@ Most brand projects work great with manually uploaded assets!
                     profile = st.session_state.brand_profile
                     
                     visual_analysis = ""
-                    if st.session_state.uploaded_brand_images and grok_client:
-                        st.info(f"Analyzing {images_to_analyze} visual assets with Grok Vision...")
+                    if st.session_state.uploaded_brand_images and gemini_client:
+                        st.info(f"Analyzing {images_to_analyze} visual assets with Gemini Vision...")
                         for img_data in st.session_state.uploaded_brand_images[:images_to_analyze]:
                             try:
                                 img_analysis = analyze_image_with_guidelines(
-                                    grok_client,
+                                    gemini_client,
                                     img_data['data'],
                                     {'context': 'Analyze this brand asset for colors, typography, style, and brand personality.'}
                                 )

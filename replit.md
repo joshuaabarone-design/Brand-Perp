@@ -87,6 +87,7 @@ UI preference: Modern AgentForge-style design with dark theme.
   - Gemini client (google-genai) for chat, vision, and guidelines generation
   - Grok/xAI client for image generation (OpenAI SDK compatible)
 - **Brand Research**: Gemini AI for brand analysis.
+- **Vision Analysis**: Gemini Vision for image/brand asset analysis.
 - **Resilience**: Tenacity library for retry logic with exponential backoff.
 
 ### Design Patterns
