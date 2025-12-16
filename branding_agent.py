@@ -2532,6 +2532,141 @@ Create DETAILED, ACTIONABLE brand guidelines for each category. Each section sho
     
     return {}
 
+def enhance_guidelines_with_subagents(gemini_client, guidelines: Dict[str, str], brand_info: Dict[str, Any], storage_client=None) -> Dict[str, str]:
+    """
+    Have each sub-agent expand their specialty areas in the guidelines.
+    - Text Agent (Epistemic Signal Architect): Expands Tone & Voice, Messaging Framework
+    - Image Agent (Photocognition Systems Architect): Expands Brand Colors, Visual Style, Photography & Imagery
+    - Video Agent (Aesthesis Epistemic Architect): Adds Video/Motion Guidelines
+    """
+    enhanced = guidelines.copy()
+    brand_name = brand_info.get('brand_name', 'the brand')
+    
+    # Define which sub-agent expands which sections
+    sub_agent_assignments = {
+        'text': {
+            'sections': ['Tone & Voice', 'Messaging Framework'],
+            'query_template': """As the Epistemic Signal Architect, EXPAND and ENRICH the following brand guidelines section with your specialized expertise in linguistic patterns, brand voice, and messaging strategy.
+
+BRAND: {brand_name}
+SECTION: {section_name}
+
+CURRENT GUIDELINES:
+{current_content}
+
+EXPANSION REQUIREMENTS:
+- Add MORE specific examples of brand voice in action (10+ sample phrases/sentences)
+- Include detailed word choice guidelines (words to embrace, words to avoid with reasons)
+- Add channel-specific voice variations (social media, email, website, ads, customer service)
+- Include emotional triggers and psychological messaging techniques
+- Add headline/tagline formulas with examples
+- Include writing templates for common communications
+- Add grammar and punctuation style preferences
+- Include localization/internationalization considerations
+
+Provide the ENHANCED version that builds on and significantly expands the existing content. Format with clear subheadings using markdown."""
+        },
+        'image': {
+            'sections': ['Brand Colors', 'Visual Style', 'Photography & Imagery', 'Logo Usage'],
+            'query_template': """As the Photocognition Systems Architect, EXPAND and ENRICH the following brand guidelines section with your specialized expertise in visual identity, color psychology, and design systems.
+
+BRAND: {brand_name}
+SECTION: {section_name}
+
+CURRENT GUIDELINES:
+{current_content}
+
+EXPANSION REQUIREMENTS:
+- Add detailed color application examples for different contexts (web, print, merchandise, signage)
+- Include extended color palette with tints, shades, and screen/print variations
+- Add visual design system components (spacing scale, border radius, shadow styles)
+- Include mood board descriptions and visual reference points
+- Add detailed accessibility guidelines for visual elements
+- Include animation/micro-interaction specifications if applicable
+- Add iconography style guide with examples
+- Include photography direction with lighting, composition, and subject guidelines
+- Add file format and resolution requirements for different media
+
+Provide the ENHANCED version that builds on and significantly expands the existing content. Format with clear subheadings using markdown."""
+        },
+        'video': {
+            'sections': ['Digital Guidelines'],
+            'query_template': """As the Aesthesis Epistemic Architect, EXPAND the Digital Guidelines section with comprehensive video and motion content guidelines.
+
+BRAND: {brand_name}
+
+CURRENT DIGITAL GUIDELINES:
+{current_content}
+
+ADD A COMPLETE VIDEO & MOTION SECTION including:
+
+**Video Content Strategy:**
+- Video content pillars and themes for the brand
+- Platform-specific video formats (YouTube, TikTok, Instagram Reels, LinkedIn, website)
+- Video length guidelines per platform and purpose
+- Content calendar recommendations
+
+**Video Production Standards:**
+- Cinematography style (handheld vs stabilized, shot types, camera movements)
+- Lighting approach (natural, studio, mood lighting)
+- Color grading/LUT specifications that match brand colors
+- Audio/music style and licensing guidelines
+- On-screen text/caption styling
+- Intro/outro templates and brand bumpers
+
+**Motion Design:**
+- Logo animation specifications
+- Transition styles and timing
+- Text animation preferences
+- Easing curves and duration standards
+- Loading animations and micro-interactions
+
+**Video Editing:**
+- Pacing and rhythm guidelines
+- Cut style preferences (hard cuts, transitions, etc.)
+- B-roll usage and sourcing
+- Lower thirds and graphics templates
+
+Provide a comprehensive expansion that adds video/motion guidelines to the digital section. Format with clear subheadings using markdown."""
+        }
+    }
+    
+    # Query each sub-agent for their sections
+    for role, assignment in sub_agent_assignments.items():
+        for section_name in assignment['sections']:
+            if section_name in enhanced and enhanced[section_name]:
+                try:
+                    query = assignment['query_template'].format(
+                        brand_name=brand_name,
+                        section_name=section_name,
+                        current_content=enhanced[section_name]
+                    )
+                    
+                    result = query_sub_agent(
+                        gemini_client=gemini_client,
+                        role=role,
+                        query=query,
+                        context={'brand_name': brand_name},
+                        storage_client=storage_client
+                    )
+                    
+                    if result.get('success') and result.get('response'):
+                        # Append sub-agent expansion to existing content
+                        sub_agent_name = result.get('sub_agent_name', f'{role.title()} Agent')
+                        enhanced[section_name] = f"""{enhanced[section_name]}
+
+---
+
+## 🤖 Enhanced by {sub_agent_name}
+
+{result['response']}"""
+                        print(f"Enhanced '{section_name}' with {sub_agent_name}")
+                except Exception as e:
+                    print(f"Error enhancing {section_name} with {role} agent: {e}")
+                    continue
+    
+    return enhanced
+
 def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, Any], brand_info: Dict[str, Any] = None) -> bool:
     """Save brand guidelines to PostgreSQL"""
     try:
@@ -4831,6 +4966,50 @@ Be specific and actionable in your recommendations.
                                 st.rerun()
                     else:
                         st.warning("Please set up your brand first.")
+            
+            # Sub-agent enhancement button
+            st.markdown("---")
+            col_enhance1, col_enhance2 = st.columns([3, 1])
+            with col_enhance1:
+                st.markdown("""
+                <div style="padding: 0.5rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1)); border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.3);">
+                    <strong>🤖 Sub-Agent Enhancement</strong><br>
+                    <span style="color: #94a3b8; font-size: 0.9rem;">Have specialized AI agents expand each section with their expertise</span>
+                </div>
+                """, unsafe_allow_html=True)
+            with col_enhance2:
+                if st.button("✨ Enhance with Sub-Agents", use_container_width=True, type="primary"):
+                    if st.session_state.brand_profile.get('brand_name') and any(st.session_state.brand_guidelines.values()):
+                        with st.spinner("🤖 Sub-agents enhancing guidelines... (this may take a moment)"):
+                            profile = st.session_state.brand_profile
+                            brand_info = {
+                                'brand_name': profile.get('brand_name', ''),
+                                'industry': profile.get('industry', ''),
+                                'target_audience': profile.get('target_audience', ''),
+                                'brand_personality': profile.get('description', '')
+                            }
+                            
+                            # Get object storage client for sub-agents
+                            storage_client = None
+                            try:
+                                from replit.object_storage import Client
+                                storage_client = Client()
+                            except:
+                                pass
+                            
+                            enhanced = enhance_guidelines_with_subagents(
+                                gemini_client=gemini_client,
+                                guidelines=st.session_state.brand_guidelines,
+                                brand_info=brand_info,
+                                storage_client=storage_client
+                            )
+                            
+                            if enhanced:
+                                st.session_state.brand_guidelines = enhanced
+                                st.success("✅ Guidelines enhanced by sub-agents!")
+                                st.rerun()
+                    else:
+                        st.warning("Generate guidelines first, then enhance with sub-agents.")
             
             # Database save
             if db_engine and st.session_state.get('current_user'):
