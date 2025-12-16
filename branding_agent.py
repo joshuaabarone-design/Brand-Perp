@@ -698,6 +698,178 @@ def get_sub_agent(agent_id: int, storage_client=None) -> Optional[Dict[str, Any]
         print(f"Loaded sub-agent: {sub_agent.get('name', 'Unknown')} (ID: {agent_id})")
     return sub_agent
 
+# Sub-Agent Registry - defines available sub-agents and their roles
+SUB_AGENT_REGISTRY = {
+    'text': {
+        'id': 8,
+        'name': 'Epistemic Signal Architect',
+        'role': 'text_analysis',
+        'capabilities': ['messaging analysis', 'linguistic patterns', 'tone detection', 'brand voice', 'copywriting insights'],
+        'description': 'Analyzes brand text, messaging, headlines, taglines, and communication patterns'
+    },
+    'image': {
+        'id': 9,
+        'name': 'Photocognition Systems Architect',
+        'role': 'visual_analysis',
+        'capabilities': ['visual identity', 'color analysis', 'typography', 'photography style', 'design patterns'],
+        'description': 'Analyzes brand images, visual identity, color palettes, and design elements'
+    },
+    'video': {
+        'id': 10,
+        'name': 'Aesthesis Epistemic Architect',
+        'role': 'video_analysis',
+        'capabilities': ['video content', 'motion design', 'storytelling', 'production style', 'multimedia strategy'],
+        'description': 'Analyzes brand videos, motion content, and multimedia strategy'
+    }
+}
+
+def get_sub_agent_by_role(role: str, storage_client=None) -> Optional[Dict[str, Any]]:
+    """Get a sub-agent by its role (text, image, video)"""
+    if role not in SUB_AGENT_REGISTRY:
+        return None
+    
+    agent_info = SUB_AGENT_REGISTRY[role]
+    sub_agent = get_sub_agent(agent_info['id'], storage_client)
+    
+    if sub_agent:
+        # Enrich with registry info
+        sub_agent['role'] = agent_info['role']
+        sub_agent['capabilities'] = agent_info['capabilities']
+    
+    return sub_agent
+
+def query_sub_agent(gemini_client, role: str, query: str, context: Dict[str, Any] = None, storage_client=None) -> Dict[str, Any]:
+    """
+    Master agent dispatch function to query a sub-agent by role.
+    
+    Args:
+        gemini_client: The AI client to use
+        role: 'text', 'image', or 'video'
+        query: The specific query or task for the sub-agent
+        context: Additional context data (scraped text, images, videos, brand info)
+        storage_client: Optional storage client for AgentForge
+    
+    Returns:
+        Dict with 'success', 'sub_agent_name', 'role', 'response', 'error'
+    """
+    if role not in SUB_AGENT_REGISTRY:
+        return {
+            'success': False,
+            'error': f"Unknown sub-agent role: {role}. Available: {list(SUB_AGENT_REGISTRY.keys())}",
+            'response': ''
+        }
+    
+    agent_info = SUB_AGENT_REGISTRY[role]
+    sub_agent = get_sub_agent(agent_info['id'], storage_client)
+    
+    if not sub_agent:
+        return {
+            'success': False,
+            'error': f"Could not load sub-agent: {agent_info['name']}",
+            'response': ''
+        }
+    
+    # Build the sub-agent prompt
+    system_prompt = sub_agent.get('system_prompt', '')
+    sub_agent_name = sub_agent.get('name', agent_info['name'])
+    
+    # Build context string
+    context_str = ""
+    if context:
+        if role == 'text' and 'scraped_text' in context:
+            text_data = context['scraped_text']
+            context_str = f"""
+SCRAPED TEXT DATA:
+Headlines: {', '.join(text_data.get('headlines', [])[:5])}
+Taglines: {', '.join(text_data.get('taglines', [])[:5])}
+Key Messaging: {', '.join(text_data.get('key_messaging', [])[:5])}
+CTAs: {', '.join(text_data.get('calls_to_action', [])[:5])}
+"""
+        elif role == 'image' and 'images' in context:
+            images = context['images']
+            context_str = f"\nIMAGE DATA: {len(images)} images available for analysis"
+        elif role == 'video' and 'videos' in context:
+            videos = context['videos']
+            platforms = [v.get('type', 'unknown') for v in videos]
+            context_str = f"\nVIDEO DATA: {len(videos)} videos found. Platforms: {', '.join(set(platforms))}"
+        
+        if 'brand_name' in context:
+            context_str = f"\nBRAND: {context['brand_name']}" + context_str
+    
+    # Build the full prompt
+    full_prompt = f"""You are {sub_agent_name}, a specialized sub-agent.
+
+MASTER AGENT QUERY:
+{query}
+{context_str}
+
+Provide a focused, actionable response that the master agent can use in the overall brand analysis."""
+    
+    try:
+        # Get selected provider and model - normalize for comparison
+        selected_provider = st.session_state.get('ai_provider', 'Gemini (Google)')
+        is_gemini = 'gemini' in selected_provider.lower() or 'google' in selected_provider.lower()
+        
+        if is_gemini:
+            selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
+            response = gemini_client.models.generate_content(
+                model=selected_model,
+                contents=full_prompt,
+                config={
+                    'system_instruction': system_prompt,
+                    'temperature': 0.7,
+                    'max_output_tokens': 2000
+                }
+            )
+            response_text = response.text if hasattr(response, 'text') else str(response)
+        else:
+            # Use Grok
+            selected_model = st.session_state.get('grok_model', 'grok-3')
+            grok_client = init_grok()
+            if grok_client:
+                response = grok_client.chat.completions.create(
+                    model=selected_model,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": full_prompt}
+                    ],
+                    temperature=0.7,
+                    max_tokens=2000
+                )
+                response_text = response.choices[0].message.content
+            else:
+                return {'success': False, 'error': 'Grok client not available', 'response': ''}
+        
+        return {
+            'success': True,
+            'sub_agent_name': sub_agent_name,
+            'sub_agent_id': agent_info['id'],
+            'role': role,
+            'capabilities': agent_info['capabilities'],
+            'response': response_text,
+            'error': None
+        }
+        
+    except Exception as e:
+        return {
+            'success': False,
+            'error': str(e),
+            'response': ''
+        }
+
+def get_available_sub_agents() -> List[Dict[str, Any]]:
+    """Return list of available sub-agents with their roles and capabilities"""
+    return [
+        {
+            'role': role,
+            'id': info['id'],
+            'name': info['name'],
+            'capabilities': info['capabilities'],
+            'description': info['description']
+        }
+        for role, info in SUB_AGENT_REGISTRY.items()
+    ]
+
 def analyze_brand_text_with_subagent(gemini_client, scraped_text: Dict[str, Any], brand_name: str, storage_client=None) -> Dict[str, Any]:
     """
     Use the Epistemic Signal Architect sub-agent to analyze scraped brand text/wording.
@@ -4478,6 +4650,28 @@ Be specific and actionable in your recommendations.
                 profile = st.session_state.brand_profile
                 guidelines = st.session_state.brand_guidelines
                 
+                # Build sub-agent info for master agent
+                sub_agents_info = """
+**AVAILABLE SUB-AGENTS:**
+You can delegate specialized analysis to these sub-agents by including [QUERY_SUBAGENT:role] in your response:
+
+1. **Text Analysis** (role: text) - Epistemic Signal Architect
+   - Capabilities: messaging analysis, linguistic patterns, tone detection, brand voice, copywriting insights
+   - Use for: Analyzing messaging, taglines, copy, brand voice questions
+   - Example: [QUERY_SUBAGENT:text] What tone patterns would work best for a tech startup?
+
+2. **Visual Analysis** (role: image) - Photocognition Systems Architect
+   - Capabilities: visual identity, color analysis, typography, photography style, design patterns
+   - Use for: Visual identity questions, color palette suggestions, typography guidance
+   - Example: [QUERY_SUBAGENT:image] What color palette trends are emerging in the wellness industry?
+
+3. **Video Analysis** (role: video) - Aesthesis Epistemic Architect
+   - Capabilities: video content, motion design, storytelling, production style, multimedia strategy
+   - Use for: Video content strategy, motion design patterns, multimedia guidelines
+   - Example: [QUERY_SUBAGENT:video] What video content approach would resonate with Gen Z?
+
+When you need specialized expertise, include the query tag and I'll route your question to the appropriate sub-agent and return their response."""
+                
                 evolution_context = f"""
 You are helping evolve the brand "{profile.get('brand_name', '')}".
 
@@ -4495,9 +4689,13 @@ You are helping evolve the brand "{profile.get('brand_name', '')}".
 - Tone & Voice: {guidelines.get('Tone & Voice', 'Not set')}
 - Visual Style: {guidelines.get('Visual Style', 'Not set')}
 
+{sub_agents_info}
+
 The user wants to evolve/change the brand. Provide specific, actionable suggestions. When suggesting changes, be concrete with colors (hex codes), font names, specific tone adjustments, etc.
 
 If they ask for improvements, provide numbered suggestions with clear before/after recommendations.
+
+You can query sub-agents when you need specialized expertise for text/messaging, visual/image, or video/multimedia questions.
 """
                 
                 # Build messages
@@ -4522,6 +4720,59 @@ If they ask for improvements, provide numbered suggestions with clear before/aft
                             temperature=creativity,
                             grok_client=grok_client
                         )
+                        
+                        # Check for sub-agent queries in the response
+                        import re
+                        subagent_pattern = r'\[QUERY_SUBAGENT:(\w+)\]\s*(.+?)(?=\[QUERY_SUBAGENT:|$)'
+                        subagent_matches = re.findall(subagent_pattern, response, re.DOTALL)
+                        
+                        if subagent_matches:
+                            # Execute sub-agent queries
+                            storage_client = st.session_state.get('storage_client')
+                            subagent_responses = []
+                            
+                            for role, query in subagent_matches:
+                                role = role.strip().lower()
+                                query = query.strip()
+                                
+                                if role in SUB_AGENT_REGISTRY:
+                                    st.info(f"🤖 Consulting {SUB_AGENT_REGISTRY[role]['name']}...")
+                                    
+                                    # Build context for sub-agent
+                                    context = {
+                                        'brand_name': profile.get('brand_name', ''),
+                                        'scraped_text': st.session_state.get('scraped_brand_data', {}),
+                                        'images': st.session_state.get('inspiration_images', []),
+                                        'videos': st.session_state.get('inspiration_videos', [])
+                                    }
+                                    
+                                    result = query_sub_agent(
+                                        gemini_client, 
+                                        role, 
+                                        query, 
+                                        context=context,
+                                        storage_client=storage_client
+                                    )
+                                    
+                                    if result.get('success'):
+                                        subagent_responses.append({
+                                            'role': role,
+                                            'name': result.get('sub_agent_name'),
+                                            'response': result.get('response')
+                                        })
+                            
+                            # If we got sub-agent responses, integrate them
+                            if subagent_responses:
+                                # Clean the original response of the query tags
+                                clean_response = re.sub(r'\[QUERY_SUBAGENT:\w+\][^\[]*', '', response).strip()
+                                
+                                # Format sub-agent responses
+                                subagent_section = "\n\n---\n**🤖 Sub-Agent Insights:**\n"
+                                for sr in subagent_responses:
+                                    subagent_section += f"\n**{sr['name']}:**\n{sr['response'][:1500]}\n"
+                                
+                                response = clean_response + subagent_section
+                    
                     st.markdown(response)
                 
                 st.session_state.chat_history.append({"role": "assistant", "content": response})

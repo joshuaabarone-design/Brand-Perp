@@ -52,6 +52,12 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Sub-agent report integrated into master brand analysis for video/multimedia guidelines
   - UI displays scraped videos and video analysis in expandable section with re-analyze capability
 - **Output Template System**: Import custom templates for guideline exports with placeholders
+- **Master Agent Sub-Agent Querying**:
+  - Master agent can dynamically query sub-agents based on their roles
+  - SUB_AGENT_REGISTRY defines available agents (text, image, video) with capabilities
+  - query_sub_agent() dispatch function routes queries to appropriate sub-agent
+  - Master agent uses [QUERY_SUBAGENT:role] syntax to request specialized expertise
+  - Sub-agent responses integrated into master agent's chat output
 
 **Dec 4, 2025 Updates**:
 - **Brand Inspiration URL Scraping**: Added ability to scrape brand inspiration from website URLs
