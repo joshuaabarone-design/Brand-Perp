@@ -2353,6 +2353,10 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
         Tone_Voice: str
         Visual_Style: str
         Logo_Usage: str
+        Digital_Guidelines: str
+        Photography_Imagery: str
+        Brand_Applications: str
+        Messaging_Framework: str
         Other_Guidelines: str
     
     max_retries = 3
@@ -2370,7 +2374,7 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
 
 Please carefully follow these custom directions when creating the brand guidelines."""
 
-            prompt = f"""You are an expert brand strategist. Based on the following information about a brand, create comprehensive brand guidelines across six key categories.
+            prompt = f"""You are an elite brand strategist creating professional-grade brand guidelines. Based on the following brand information, create EXTREMELY DETAILED and COMPREHENSIVE brand guidelines.
 
 **Brand Information:**
 - Brand Name: {brand_info.get('brand_name', 'N/A')}
@@ -2379,14 +2383,107 @@ Please carefully follow these custom directions when creating the brand guidelin
 - Brand Personality: {brand_info.get('brand_personality', 'N/A')}
 - Additional Context: {brand_info.get('additional_context', 'N/A')}{custom_directions_section}
 
-Create detailed brand guidelines for each category. Keep responses concise but complete.
+Create DETAILED, ACTIONABLE brand guidelines for each category. Each section should be thorough with specific examples, measurements, and use cases. DO NOT be brief - provide comprehensive guidance that a designer or marketer could immediately implement.
 
-1. Brand_Colors: Primary color palette with hex codes and usage guidelines.
-2. Typography: Font families for headings and body text.
-3. Tone_Voice: Communication style and key messaging guidelines.
-4. Visual_Style: Overall aesthetic and design principles.
-5. Logo_Usage: Logo placement and usage guidelines.
-6. Other_Guidelines: Additional brand standards."""
+**1. Brand_Colors** (DETAILED - include ALL of the following):
+- Primary Colors: List 2-3 primary colors with exact HEX codes, RGB values, and CMYK for print
+- Secondary Colors: List 2-3 accent colors with all color codes
+- Neutral Colors: Backgrounds, text colors with codes
+- Color Ratios: Percentage breakdown (e.g., "60% primary, 30% secondary, 10% accent")
+- Color Pairings: Which colors work together, which to avoid
+- Accessibility: Contrast ratios for text, WCAG compliance notes
+- Gradient Specifications: If applicable, gradient directions and color stops
+- Color Psychology: Why these colors work for this brand
+
+**2. Typography** (DETAILED - include ALL of the following):
+- Primary Typeface: Font name, weights to use (e.g., Light, Regular, Bold), licensing info
+- Secondary Typeface: Alternative font for specific uses
+- Heading Hierarchy: H1-H6 sizes in pixels/points, line heights, letter spacing
+- Body Text: Size, line height (e.g., 1.5x), paragraph spacing
+- Special Text: Captions, quotes, CTAs - sizes and styles
+- Font Pairing Rules: Which fonts combine, when to use each
+- Web Font Stack: Fallback fonts for digital
+- Minimum Sizes: For legibility across media
+
+**3. Tone_Voice** (DETAILED - include ALL of the following):
+- Brand Voice Attributes: 4-5 key characteristics (e.g., "Confident but not arrogant")
+- Voice DO's and DON'Ts: Specific examples of each
+- Writing Style: Sentence length, vocabulary level, punctuation preferences
+- Emotional Tone: The feeling communications should evoke
+- Personality Spectrum: Where the brand falls (formal ↔ casual, serious ↔ playful)
+- Sample Phrases: 5-10 example sentences/phrases that embody the voice
+- Channel Variations: How tone shifts for social media vs formal communications
+- Words to Use/Avoid: Specific vocabulary preferences
+
+**4. Visual_Style** (DETAILED - include ALL of the following):
+- Design Philosophy: Core aesthetic principles (e.g., "Clean minimalism with bold accents")
+- Layout Principles: Grid systems, white space rules, alignment preferences
+- Shape Language: Geometric vs organic, rounded corners radius specifications
+- Icon Style: Line weight, fill style, complexity level
+- Pattern Usage: Any patterns, textures, or graphic elements
+- Motion/Animation: If applicable, easing curves, duration guidelines
+- Visual Hierarchy: How to prioritize elements visually
+- Brand Graphic Elements: Unique visual devices or motifs
+
+**5. Logo_Usage** (DETAILED - include ALL of the following):
+- Primary Logo: Description and when to use
+- Logo Variations: Horizontal, stacked, icon-only versions
+- Clear Space: Minimum padding around logo (in logo-height units)
+- Minimum Size: Smallest legible size in pixels and inches
+- Color Versions: Full color, single color, reversed (on dark), grayscale
+- Background Rules: Which backgrounds are acceptable
+- Logo DON'Ts: Specific prohibited modifications (stretching, rotating, etc.)
+- Co-branding: Rules for logo placement with partners
+
+**6. Digital_Guidelines** (DETAILED - include ALL of the following):
+- Website Standards: Header/footer specs, navigation style, button styles
+- UI Component Styles: Input fields, cards, modals specifications
+- Responsive Breakpoints: Mobile, tablet, desktop specifications
+- Interactive States: Hover, active, focus, disabled states
+- Loading States: Spinner/skeleton styles
+- Social Media: Profile image specs, post templates, hashtag guidelines
+- Email Design: Header, footer, CTA button specifications
+- Dark Mode: Adaptations if applicable
+
+**7. Photography_Imagery** (DETAILED - include ALL of the following):
+- Photography Style: Candid vs staged, lighting preferences, mood
+- Subject Matter: Types of imagery that fit the brand
+- Color Treatment: Filters, saturation levels, color grading
+- Composition Rules: Framing, perspective preferences
+- Image DON'Ts: Types of imagery to avoid
+- Illustration Style: If applicable, style characteristics
+- Stock Photo Guidelines: What to look for when selecting
+- Image Aspect Ratios: Standard sizes for different uses
+
+**8. Brand_Applications** (DETAILED - include ALL of the following):
+- Business Cards: Layout specifications, paper stock recommendations
+- Letterhead/Stationery: Margins, header/footer placement
+- Presentation Templates: Slide layouts, chart styles
+- Signage: Indoor/outdoor specifications
+- Packaging: If applicable, label placement, unboxing experience
+- Merchandise: Apparel printing, promotional items guidelines
+- Vehicle Graphics: If applicable, placement rules
+- Environmental/Retail: Store/office branding guidelines
+
+**9. Messaging_Framework** (DETAILED - include ALL of the following):
+- Brand Tagline: Primary slogan with usage guidelines
+- Value Proposition: Core message in 1-2 sentences
+- Elevator Pitch: 30-second brand description
+- Mission Statement: Purpose-driven declaration
+- Brand Story: 2-3 paragraph narrative
+- Key Messages: 3-5 core talking points
+- Audience-Specific Messaging: Variations for different segments
+- Proof Points: Statistics, testimonials, credentials to cite
+
+**10. Other_Guidelines** (DETAILED - include ALL of the following):
+- Brand Architecture: Sub-brands, product lines hierarchy
+- Partnership Guidelines: Co-marketing, sponsorship rules
+- Crisis Communication: Tone and approach during issues
+- Accessibility Standards: WCAG level, inclusive design practices
+- Legal Requirements: Trademark usage, copyright notices
+- Brand Governance: Who approves brand usage, review process
+- Version Control: How guidelines are updated
+- Contact Information: Brand team contacts for questions"""
 
             selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
             response = gemini_client.models.generate_content(
@@ -2411,6 +2508,10 @@ Create detailed brand guidelines for each category. Keep responses concise but c
                 'Tone & Voice': raw_guidelines.get('Tone_Voice', ''),
                 'Visual Style': raw_guidelines.get('Visual_Style', ''),
                 'Logo Usage': raw_guidelines.get('Logo_Usage', ''),
+                'Digital Guidelines': raw_guidelines.get('Digital_Guidelines', ''),
+                'Photography & Imagery': raw_guidelines.get('Photography_Imagery', ''),
+                'Brand Applications': raw_guidelines.get('Brand_Applications', ''),
+                'Messaging Framework': raw_guidelines.get('Messaging_Framework', ''),
                 'Other Guidelines': raw_guidelines.get('Other_Guidelines', '')
             }
             return guidelines
@@ -4199,9 +4300,6 @@ Most brand projects work great with manually uploaded assets!
     with tab2:
         st.markdown("### Analyze Brand")
         st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
-        
-        # Debug: Show brand profile state
-        print(f"DEBUG - brand_profile: {st.session_state.brand_profile}")
         
         # Check if brand profile exists
         if not st.session_state.brand_profile.get('brand_name'):
