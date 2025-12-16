@@ -1562,7 +1562,8 @@ Generated with Brand Forge AI - Your AI Branding Partner
     return content
 
 def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
-    """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, brand elements, and text/wording"""
+    """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, brand elements, and text/wording.
+    Uses resilient error handling so if one type fails, others can still succeed."""
     import cloudscraper
     
     result = {
@@ -1579,7 +1580,19 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             'calls_to_action': [],
             'value_propositions': []
         },
-        'error': None
+        'error': None,
+        'partial_errors': {
+            'images': None,
+            'videos': None,
+            'text': None,
+            'colors': None
+        },
+        'scrape_status': {
+            'images': False,
+            'videos': False,
+            'text': False,
+            'colors': False
+        }
     }
     
     try:
@@ -1670,318 +1683,344 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
         if og_image:
             result['brand_elements']['og_image'] = og_image.get('content', '')
         
-        hero_images = []
-        lifestyle_images = []
-        product_images = []
-        background_images = []
-        general_images = []
-        
-        hero_selectors = [
-            'section.hero img', 'div.hero img', '.hero-image', '.hero-banner img',
-            'header img', '.banner img', '.jumbotron img', '.masthead img',
-            '[class*="hero"] img', '[class*="banner"] img', '[class*="featured"] img'
-        ]
-        
-        for selector in hero_selectors:
-            for img in soup.select(selector)[:3]:
-                src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
-                if src:
-                    hero_images.append({'url': src, 'alt': img.get('alt', ''), 'type': 'hero'})
-        
-        for tag in soup.find_all(style=True):
-            style = tag.get('style', '')
-            bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style)
-            for bg_url in bg_urls:
-                if any(ext in bg_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
-                    background_images.append({'url': bg_url, 'alt': 'Background', 'type': 'background'})
-        
-        style_tags = soup.find_all('style')
-        for style in style_tags:
-            if style.string:
-                bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style.string)
+        # === IMAGE EXTRACTION (with error handling) ===
+        try:
+            hero_images = []
+            lifestyle_images = []
+            product_images = []
+            background_images = []
+            general_images = []
+            
+            hero_selectors = [
+                'section.hero img', 'div.hero img', '.hero-image', '.hero-banner img',
+                'header img', '.banner img', '.jumbotron img', '.masthead img',
+                '[class*="hero"] img', '[class*="banner"] img', '[class*="featured"] img'
+            ]
+            
+            for selector in hero_selectors:
+                for img in soup.select(selector)[:3]:
+                    src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
+                    if src:
+                        hero_images.append({'url': src, 'alt': img.get('alt', ''), 'type': 'hero'})
+            
+            for tag in soup.find_all(style=True):
+                style = tag.get('style', '')
+                bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style)
                 for bg_url in bg_urls:
                     if any(ext in bg_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
                         background_images.append({'url': bg_url, 'alt': 'Background', 'type': 'background'})
-        
-        for img in soup.find_all('img'):
-            src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
-            alt = img.get('alt', '').lower()
-            class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
-            parent_class = ' '.join(img.parent.get('class', [])).lower() if img.parent and img.parent.get('class') else ''
             
-            if not src or 'data:' in src or any(skip in src.lower() for skip in ['tracking', 'pixel', 'spacer', 'blank', 'icon', 'arrow', 'button']):
-                continue
-            if any(ext in src.lower() for ext in ['.svg', '.gif', '.ico']) and 'logo' not in src.lower():
-                continue
+            style_tags = soup.find_all('style')
+            for style in style_tags:
+                if style.string:
+                    bg_urls = re.findall(r'url\(["\']?([^"\')\s]+)["\']?\)', style.string)
+                    for bg_url in bg_urls:
+                        if any(ext in bg_url.lower() for ext in ['.jpg', '.jpeg', '.png', '.webp']):
+                            background_images.append({'url': bg_url, 'alt': 'Background', 'type': 'background'})
             
-            width = img.get('width', '')
-            height = img.get('height', '')
-            try:
-                if width and int(str(width).replace('px', '')) < 100:
-                    continue
-                if height and int(str(height).replace('px', '')) < 100:
-                    continue
-            except ValueError:
-                pass
-            
-            img_info = {'url': src, 'alt': img.get('alt', ''), 'type': 'general'}
-            
-            lifestyle_terms = ['lifestyle', 'people', 'person', 'team', 'customer', 'user', 'photo', 'portrait', 'story', 'community']
-            product_terms = ['product', 'item', 'collection', 'shop', 'merchandise', 'goods', 'catalog']
-            
-            if any(term in alt or term in class_name or term in parent_class for term in lifestyle_terms):
-                img_info['type'] = 'lifestyle'
-                lifestyle_images.append(img_info)
-            elif any(term in alt or term in class_name or term in parent_class for term in product_terms):
-                img_info['type'] = 'product'
-                product_images.append(img_info)
-            else:
-                general_images.append(img_info)
-        
-        all_images = []
-        seen_urls = set()
-        
-        for img_list in [hero_images, background_images, lifestyle_images, product_images, general_images]:
-            for img in img_list:
-                src = img['url']
-                if src.startswith('//'):
-                    src = 'https:' + src
-                elif src.startswith('/'):
-                    src = urljoin(base_url, src)
-                elif not src.startswith('http'):
-                    src = urljoin(url, src)
+            for img in soup.find_all('img'):
+                src = img.get('src', '') or img.get('data-src', '') or img.get('data-lazy-src', '')
+                alt = img.get('alt', '').lower()
+                class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
+                parent_class = ' '.join(img.parent.get('class', [])).lower() if img.parent and img.parent.get('class') else ''
                 
-                if src not in seen_urls:
-                    seen_urls.add(src)
-                    img['url'] = src
-                    all_images.append(img)
-        
-        result['images'] = all_images[:max_images]
-        
-        image_types = [img.get('type', 'general') for img in result['images']]
-        result['imagery_style'] = {
-            'has_hero_imagery': any(t == 'hero' for t in image_types),
-            'has_lifestyle_photos': any(t == 'lifestyle' for t in image_types),
-            'has_product_photos': any(t == 'product' for t in image_types),
-            'has_background_imagery': any(t == 'background' for t in image_types),
-            'image_count': len(result['images']),
-            'primary_image_types': list(set(image_types))
-        }
-        
-        # Extract video URLs
-        videos = []
-        seen_video_urls = set()
-        
-        # Find video tags
-        for video in soup.find_all('video'):
-            src = video.get('src', '')
-            poster = video.get('poster', '')
+                if not src or 'data:' in src or any(skip in src.lower() for skip in ['tracking', 'pixel', 'spacer', 'blank', 'icon', 'arrow', 'button']):
+                    continue
+                if any(ext in src.lower() for ext in ['.svg', '.gif', '.ico']) and 'logo' not in src.lower():
+                    continue
+                
+                width = img.get('width', '')
+                height = img.get('height', '')
+                try:
+                    if width and int(str(width).replace('px', '')) < 100:
+                        continue
+                    if height and int(str(height).replace('px', '')) < 100:
+                        continue
+                except ValueError:
+                    pass
+                
+                img_info = {'url': src, 'alt': img.get('alt', ''), 'type': 'general'}
+                
+                lifestyle_terms = ['lifestyle', 'people', 'person', 'team', 'customer', 'user', 'photo', 'portrait', 'story', 'community']
+                product_terms = ['product', 'item', 'collection', 'shop', 'merchandise', 'goods', 'catalog']
+                
+                if any(term in alt or term in class_name or term in parent_class for term in lifestyle_terms):
+                    img_info['type'] = 'lifestyle'
+                    lifestyle_images.append(img_info)
+                elif any(term in alt or term in class_name or term in parent_class for term in product_terms):
+                    img_info['type'] = 'product'
+                    product_images.append(img_info)
+                else:
+                    general_images.append(img_info)
             
-            # Check source tags inside video
-            for source in video.find_all('source'):
-                src = source.get('src', '') or src
-                if src and src not in seen_video_urls:
+            all_images = []
+            seen_urls = set()
+            
+            for img_list in [hero_images, background_images, lifestyle_images, product_images, general_images]:
+                for img in img_list:
+                    src = img['url']
                     if src.startswith('//'):
                         src = 'https:' + src
                     elif src.startswith('/'):
                         src = urljoin(base_url, src)
                     elif not src.startswith('http'):
                         src = urljoin(url, src)
-                    seen_video_urls.add(src)
-                    videos.append({
-                        'url': src,
-                        'type': 'hosted',
-                        'poster': poster
-                    })
-        
-        # Find embedded YouTube videos
-        for iframe in soup.find_all('iframe'):
-            src = iframe.get('src', '') or iframe.get('data-src', '')
-            if 'youtube.com' in src or 'youtu.be' in src:
-                if src not in seen_video_urls:
-                    seen_video_urls.add(src)
-                    videos.append({
-                        'url': src,
-                        'type': 'youtube',
-                        'poster': ''
-                    })
-            elif 'vimeo.com' in src:
-                if src not in seen_video_urls:
-                    seen_video_urls.add(src)
-                    videos.append({
-                        'url': src,
-                        'type': 'vimeo',
-                        'poster': ''
-                    })
-            elif 'wistia.com' in src or 'wistia.net' in src:
-                if src not in seen_video_urls:
-                    seen_video_urls.add(src)
-                    videos.append({
-                        'url': src,
-                        'type': 'wistia',
-                        'poster': ''
-                    })
-        
-        # Find links to video content
-        video_link_patterns = ['.mp4', '.webm', '.mov', '.avi', 'youtube.com/watch', 'youtu.be/', 'vimeo.com/']
-        for a in soup.find_all('a', href=True):
-            href = a.get('href', '')
-            if any(pattern in href.lower() for pattern in video_link_patterns):
-                if href not in seen_video_urls:
-                    if href.startswith('//'):
-                        href = 'https:' + href
-                    elif href.startswith('/'):
-                        href = urljoin(base_url, href)
-                    elif not href.startswith('http'):
-                        href = urljoin(url, href)
-                    seen_video_urls.add(href)
-                    video_type = 'youtube' if 'youtube' in href or 'youtu.be' in href else 'vimeo' if 'vimeo' in href else 'hosted'
-                    videos.append({
-                        'url': href,
-                        'type': video_type,
-                        'poster': ''
-                    })
-        
-        result['videos'] = videos[:10]  # Limit to 10 videos
-        
-        colors = set()
-        
-        for style in style_tags:
-            if style.string:
-                hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style.string)
-                colors.update(hex_colors)
-        
-        for tag in soup.find_all(style=True):
-            style = tag.get('style', '')
-            hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style)
-            colors.update(hex_colors)
-        
-        result['colors'] = list(colors)[:10]
-        
-        # Extract brand text/wording with robust fallbacks
-        headlines = []
-        taglines = []
-        key_messaging = []
-        calls_to_action = []
-        value_propositions = []
-        
-        # Extract headlines from h1, h2, h3 tags
-        for tag in soup.find_all(['h1', 'h2', 'h3']):
-            text = tag.get_text().strip()
-            if text and len(text) > 3 and len(text) < 200:
-                if tag.name == 'h1':
-                    headlines.append(text)
-                else:
-                    key_messaging.append(text)
-        
-        # Fallback: Extract from meta tags if no headlines found
-        if not headlines:
-            og_title = soup.find('meta', property='og:title')
-            if og_title and og_title.get('content'):
-                headlines.append(og_title.get('content'))
-        
-        # Extract description from meta tags as potential tagline
-        meta_desc = soup.find('meta', attrs={'name': 'description'})
-        og_desc = soup.find('meta', property='og:description')
-        if meta_desc and meta_desc.get('content'):
-            desc = meta_desc.get('content').strip()
-            if desc and len(desc) > 10 and len(desc) < 200:
-                taglines.append(desc)
-        if og_desc and og_desc.get('content'):
-            desc = og_desc.get('content').strip()
-            if desc and len(desc) > 10 and len(desc) < 200 and desc not in taglines:
-                taglines.append(desc)
-        
-        # Look for taglines in specific areas with expanded selectors
-        tagline_selectors = [
-            '.tagline', '.slogan', '.subtitle', '.hero-text', '.lead',
-            '[class*="tagline"]', '[class*="slogan"]', '[class*="subtitle"]',
-            '[class*="hero"] p', '[class*="banner"] p', '[class*="intro"] p',
-            'header p', '.hero p', '.banner p', '.jumbotron p', '.masthead p',
-            '[class*="headline"]', '[class*="heading"]', '.subheading', '.sub-title'
-        ]
-        for selector in tagline_selectors:
-            try:
-                for elem in soup.select(selector)[:5]:
-                    text = elem.get_text().strip()
-                    if text and len(text) > 10 and len(text) < 150:
-                        taglines.append(text)
-            except:
-                continue
-        
-        # Extract CTAs from buttons and links with action words
-        cta_patterns = ['get started', 'sign up', 'learn more', 'try', 'start', 
-                       'join', 'discover', 'explore', 'shop', 'buy', 'contact',
-                       'subscribe', 'download', 'free', 'demo', 'book', 'schedule',
-                       'request', 'order', 'view', 'see', 'watch', 'read', 'find']
-        for elem in soup.find_all(['button', 'a']):
-            text = elem.get_text().strip().lower()
-            if text and len(text) > 2 and len(text) < 50:
-                if any(cta in text for cta in cta_patterns):
-                    calls_to_action.append(elem.get_text().strip())
-        
-        # Look for value propositions in specific patterns with expanded selectors
-        value_selectors = [
-            '.feature', '.benefit', '.value', '.advantage', '.why',
-            '[class*="feature"]', '[class*="benefit"]', '[class*="value"]',
-            '[class*="usp"]', '[class*="selling-point"]', '[class*="highlight"]',
-            '.card h3', '.card h4', '.feature-title', 'li strong',
-            '[class*="service"] h3', '[class*="product"] h3', '.grid h3', '.grid h4'
-        ]
-        for selector in value_selectors:
-            try:
-                for elem in soup.select(selector)[:10]:
-                    text = elem.get_text().strip()
-                    if text and len(text) > 5 and len(text) < 200:
-                        value_propositions.append(text)
-            except:
-                continue
-        
-        # Extract key paragraphs near the top of the page
-        main_content = soup.find('main') or soup.find('article') or soup.find('body')
-        if main_content:
-            for p in main_content.find_all('p')[:15]:
-                text = p.get_text().strip()
-                if text and len(text) > 30 and len(text) < 500:
-                    # Check if it seems like marketing copy
-                    marketing_words = ['we', 'our', 'your', 'help', 'best', 'leading', 'innovative', 
-                                      'solution', 'mission', 'vision', 'believe', 'committed', 'dedicated',
-                                      'transform', 'revolutionize', 'empower', 'trusted', 'expert']
-                    if any(word in text.lower() for word in marketing_words):
-                        key_messaging.append(text)
-        
-        # Fallback: Sample first few paragraphs if no marketing copy found
-        if not key_messaging and main_content:
-            for p in main_content.find_all('p')[:5]:
-                text = p.get_text().strip()
-                if text and len(text) > 50 and len(text) < 400:
-                    key_messaging.append(text)
-        
-        # Deduplicate and limit
-        result['brand_text']['headlines'] = list(dict.fromkeys(headlines))[:5]
-        result['brand_text']['taglines'] = list(dict.fromkeys(taglines))[:5]
-        result['brand_text']['key_messaging'] = list(dict.fromkeys(key_messaging))[:10]
-        result['brand_text']['calls_to_action'] = list(dict.fromkeys(calls_to_action))[:8]
-        result['brand_text']['value_propositions'] = list(dict.fromkeys(value_propositions))[:8]
-        
-        logo_candidates = []
-        for img in soup.find_all('img'):
-            src = img.get('src', '').lower()
-            alt = img.get('alt', '').lower()
-            class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
+                    
+                    if src not in seen_urls:
+                        seen_urls.add(src)
+                        img['url'] = src
+                        all_images.append(img)
             
-            if any(term in src or term in alt or term in class_name for term in ['logo', 'brand', 'header-img']):
-                logo_src = img.get('src', '')
-                if logo_src.startswith('//'):
-                    logo_src = 'https:' + logo_src
-                elif logo_src.startswith('/'):
-                    logo_src = urljoin(base_url, logo_src)
-                elif not logo_src.startswith('http'):
-                    logo_src = urljoin(url, logo_src)
-                logo_candidates.append(logo_src)
+            result['images'] = all_images[:max_images]
+            
+            image_types = [img.get('type', 'general') for img in result['images']]
+            result['imagery_style'] = {
+                'has_hero_imagery': any(t == 'hero' for t in image_types),
+                'has_lifestyle_photos': any(t == 'lifestyle' for t in image_types),
+                'has_product_photos': any(t == 'product' for t in image_types),
+                'has_background_imagery': any(t == 'background' for t in image_types),
+                'image_count': len(result['images']),
+                'primary_image_types': list(set(image_types))
+            }
+            result['scrape_status']['images'] = True
+        except Exception as e:
+            result['partial_errors']['images'] = f"Could not extract images: {str(e)[:100]}"
+            print(f"Image extraction error for {url}: {e}")
         
-        if logo_candidates:
-            result['brand_elements']['logo_url'] = logo_candidates[0]
+        # === VIDEO EXTRACTION (with error handling) ===
+        try:
+            videos = []
+            seen_video_urls = set()
+            
+            # Find video tags
+            for video in soup.find_all('video'):
+                src = video.get('src', '')
+                poster = video.get('poster', '')
+                
+                # Check source tags inside video
+                for source in video.find_all('source'):
+                    src = source.get('src', '') or src
+                    if src and src not in seen_video_urls:
+                        if src.startswith('//'):
+                            src = 'https:' + src
+                        elif src.startswith('/'):
+                            src = urljoin(base_url, src)
+                        elif not src.startswith('http'):
+                            src = urljoin(url, src)
+                        seen_video_urls.add(src)
+                        videos.append({
+                            'url': src,
+                            'type': 'hosted',
+                            'poster': poster
+                        })
+            
+            # Find embedded YouTube videos
+            for iframe in soup.find_all('iframe'):
+                src = iframe.get('src', '') or iframe.get('data-src', '')
+                if 'youtube.com' in src or 'youtu.be' in src:
+                    if src not in seen_video_urls:
+                        seen_video_urls.add(src)
+                        videos.append({
+                            'url': src,
+                            'type': 'youtube',
+                            'poster': ''
+                        })
+                elif 'vimeo.com' in src:
+                    if src not in seen_video_urls:
+                        seen_video_urls.add(src)
+                        videos.append({
+                            'url': src,
+                            'type': 'vimeo',
+                            'poster': ''
+                        })
+                elif 'wistia.com' in src or 'wistia.net' in src:
+                    if src not in seen_video_urls:
+                        seen_video_urls.add(src)
+                        videos.append({
+                            'url': src,
+                            'type': 'wistia',
+                            'poster': ''
+                        })
+            
+            # Find links to video content
+            video_link_patterns = ['.mp4', '.webm', '.mov', '.avi', 'youtube.com/watch', 'youtu.be/', 'vimeo.com/']
+            for a in soup.find_all('a', href=True):
+                href = a.get('href', '')
+                if any(pattern in href.lower() for pattern in video_link_patterns):
+                    if href not in seen_video_urls:
+                        if href.startswith('//'):
+                            href = 'https:' + href
+                        elif href.startswith('/'):
+                            href = urljoin(base_url, href)
+                        elif not href.startswith('http'):
+                            href = urljoin(url, href)
+                        seen_video_urls.add(href)
+                        video_type = 'youtube' if 'youtube' in href or 'youtu.be' in href else 'vimeo' if 'vimeo' in href else 'hosted'
+                        videos.append({
+                            'url': href,
+                            'type': video_type,
+                            'poster': ''
+                        })
+            
+            result['videos'] = videos[:10]  # Limit to 10 videos
+            result['scrape_status']['videos'] = True
+        except Exception as e:
+            result['partial_errors']['videos'] = f"Could not extract videos: {str(e)[:100]}"
+            print(f"Video extraction error for {url}: {e}")
+        
+        # === COLOR EXTRACTION (with error handling) ===
+        try:
+            colors = set()
+            
+            for style in style_tags:
+                if style.string:
+                    hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style.string)
+                    colors.update(hex_colors)
+            
+            for tag in soup.find_all(style=True):
+                style = tag.get('style', '')
+                hex_colors = re.findall(r'#(?:[0-9a-fA-F]{3}){1,2}\b', style)
+                colors.update(hex_colors)
+            
+            result['colors'] = list(colors)[:10]
+            result['scrape_status']['colors'] = True
+        except Exception as e:
+            result['partial_errors']['colors'] = f"Could not extract colors: {str(e)[:100]}"
+            print(f"Color extraction error for {url}: {e}")
+        
+        # === TEXT EXTRACTION (with error handling) ===
+        try:
+            headlines = []
+            taglines = []
+            key_messaging = []
+            calls_to_action = []
+            value_propositions = []
+            
+            # Extract headlines from h1, h2, h3 tags
+            for tag in soup.find_all(['h1', 'h2', 'h3']):
+                text = tag.get_text().strip()
+                if text and len(text) > 3 and len(text) < 200:
+                    if tag.name == 'h1':
+                        headlines.append(text)
+                    else:
+                        key_messaging.append(text)
+            
+            # Fallback: Extract from meta tags if no headlines found
+            if not headlines:
+                og_title = soup.find('meta', property='og:title')
+                if og_title and og_title.get('content'):
+                    headlines.append(og_title.get('content'))
+            
+            # Extract description from meta tags as potential tagline
+            meta_desc = soup.find('meta', attrs={'name': 'description'})
+            og_desc = soup.find('meta', property='og:description')
+            if meta_desc and meta_desc.get('content'):
+                desc = meta_desc.get('content').strip()
+                if desc and len(desc) > 10 and len(desc) < 200:
+                    taglines.append(desc)
+            if og_desc and og_desc.get('content'):
+                desc = og_desc.get('content').strip()
+                if desc and len(desc) > 10 and len(desc) < 200 and desc not in taglines:
+                    taglines.append(desc)
+            
+            # Look for taglines in specific areas with expanded selectors
+            tagline_selectors = [
+                '.tagline', '.slogan', '.subtitle', '.hero-text', '.lead',
+                '[class*="tagline"]', '[class*="slogan"]', '[class*="subtitle"]',
+                '[class*="hero"] p', '[class*="banner"] p', '[class*="intro"] p',
+                'header p', '.hero p', '.banner p', '.jumbotron p', '.masthead p',
+                '[class*="headline"]', '[class*="heading"]', '.subheading', '.sub-title'
+            ]
+            for selector in tagline_selectors:
+                try:
+                    for elem in soup.select(selector)[:5]:
+                        text = elem.get_text().strip()
+                        if text and len(text) > 10 and len(text) < 150:
+                            taglines.append(text)
+                except:
+                    continue
+            
+            # Extract CTAs from buttons and links with action words
+            cta_patterns = ['get started', 'sign up', 'learn more', 'try', 'start', 
+                           'join', 'discover', 'explore', 'shop', 'buy', 'contact',
+                           'subscribe', 'download', 'free', 'demo', 'book', 'schedule',
+                           'request', 'order', 'view', 'see', 'watch', 'read', 'find']
+            for elem in soup.find_all(['button', 'a']):
+                text = elem.get_text().strip().lower()
+                if text and len(text) > 2 and len(text) < 50:
+                    if any(cta in text for cta in cta_patterns):
+                        calls_to_action.append(elem.get_text().strip())
+            
+            # Look for value propositions in specific patterns with expanded selectors
+            value_selectors = [
+                '.feature', '.benefit', '.value', '.advantage', '.why',
+                '[class*="feature"]', '[class*="benefit"]', '[class*="value"]',
+                '[class*="usp"]', '[class*="selling-point"]', '[class*="highlight"]',
+                '.card h3', '.card h4', '.feature-title', 'li strong',
+                '[class*="service"] h3', '[class*="product"] h3', '.grid h3', '.grid h4'
+            ]
+            for selector in value_selectors:
+                try:
+                    for elem in soup.select(selector)[:10]:
+                        text = elem.get_text().strip()
+                        if text and len(text) > 5 and len(text) < 200:
+                            value_propositions.append(text)
+                except:
+                    continue
+            
+            # Extract key paragraphs near the top of the page
+            main_content = soup.find('main') or soup.find('article') or soup.find('body')
+            if main_content:
+                for p in main_content.find_all('p')[:15]:
+                    text = p.get_text().strip()
+                    if text and len(text) > 30 and len(text) < 500:
+                        # Check if it seems like marketing copy
+                        marketing_words = ['we', 'our', 'your', 'help', 'best', 'leading', 'innovative', 
+                                          'solution', 'mission', 'vision', 'believe', 'committed', 'dedicated',
+                                          'transform', 'revolutionize', 'empower', 'trusted', 'expert']
+                        if any(word in text.lower() for word in marketing_words):
+                            key_messaging.append(text)
+            
+            # Fallback: Sample first few paragraphs if no marketing copy found
+            if not key_messaging and main_content:
+                for p in main_content.find_all('p')[:5]:
+                    text = p.get_text().strip()
+                    if text and len(text) > 50 and len(text) < 400:
+                        key_messaging.append(text)
+            
+            # Deduplicate and limit
+            result['brand_text']['headlines'] = list(dict.fromkeys(headlines))[:5]
+            result['brand_text']['taglines'] = list(dict.fromkeys(taglines))[:5]
+            result['brand_text']['key_messaging'] = list(dict.fromkeys(key_messaging))[:10]
+            result['brand_text']['calls_to_action'] = list(dict.fromkeys(calls_to_action))[:8]
+            result['brand_text']['value_propositions'] = list(dict.fromkeys(value_propositions))[:8]
+            result['scrape_status']['text'] = True
+        except Exception as e:
+            result['partial_errors']['text'] = f"Could not extract text: {str(e)[:100]}"
+            print(f"Text extraction error for {url}: {e}")
+        
+        # === LOGO EXTRACTION ===
+        try:
+            logo_candidates = []
+            for img in soup.find_all('img'):
+                src = img.get('src', '').lower()
+                alt = img.get('alt', '').lower()
+                class_name = ' '.join(img.get('class', [])).lower() if img.get('class') else ''
+                
+                if any(term in src or term in alt or term in class_name for term in ['logo', 'brand', 'header-img']):
+                    logo_src = img.get('src', '')
+                    if logo_src.startswith('//'):
+                        logo_src = 'https:' + logo_src
+                    elif logo_src.startswith('/'):
+                        logo_src = urljoin(base_url, logo_src)
+                    elif not logo_src.startswith('http'):
+                        logo_src = urljoin(url, logo_src)
+                    logo_candidates.append(logo_src)
+            
+            if logo_candidates:
+                result['brand_elements']['logo_url'] = logo_candidates[0]
+        except Exception as e:
+            print(f"Logo extraction error for {url}: {e}")
             
     except requests.exceptions.Timeout:
         result['error'] = "Website took too long to respond. Please try again or use a different URL."
@@ -3598,6 +3637,41 @@ Most brand projects work great with manually uploaded assets!
                     if scraped_data.get('error'):
                         st.warning(f"Could not scrape {url}: {scraped_data['error']}")
                     else:
+                        # Check for partial success
+                        scrape_status = scraped_data.get('scrape_status', {})
+                        partial_errors = scraped_data.get('partial_errors', {})
+                        
+                        # Show what was successfully scraped
+                        successes = []
+                        failures = []
+                        
+                        if scrape_status.get('text'):
+                            successes.append("text")
+                        elif partial_errors.get('text'):
+                            failures.append(f"text: {partial_errors['text']}")
+                            
+                        if scrape_status.get('images'):
+                            successes.append("images")
+                        elif partial_errors.get('images'):
+                            failures.append(f"images: {partial_errors['images']}")
+                            
+                        if scrape_status.get('videos'):
+                            successes.append("videos")
+                        elif partial_errors.get('videos'):
+                            failures.append(f"videos: {partial_errors['videos']}")
+                            
+                        if scrape_status.get('colors'):
+                            successes.append("colors")
+                        elif partial_errors.get('colors'):
+                            failures.append(f"colors: {partial_errors['colors']}")
+                        
+                        # Show partial error messages if any
+                        if failures:
+                            fail_msg = f"Partial scrape for {url}: Got {', '.join(successes) if successes else 'nothing'}"
+                            if failures:
+                                fail_msg += f". Failed: {'; '.join(failures)}"
+                            st.warning(fail_msg)
+                        
                         st.session_state.scraped_brand_data.append(scraped_data)
                         
                         for img_info in scraped_data.get('images', [])[:4]:
