@@ -1007,6 +1007,137 @@ Provide your analysis in a structured format that can be integrated into the mas
             'error': str(e)
         }
 
+def analyze_brand_videos_with_subagent(gemini_client, videos: List[Dict[str, Any]], brand_name: str, storage_client=None) -> Dict[str, Any]:
+    """
+    Use the Aesthesis Epistemic Architect sub-agent to analyze scraped brand videos.
+    Returns analysis that will be reported to the master agent.
+    """
+    if not gemini_client:
+        return {'error': 'AI client not available', 'analysis': ''}
+    
+    if not videos:
+        return {'error': 'No videos to analyze', 'analysis': ''}
+    
+    # Fetch the Aesthesis Epistemic Architect sub-agent (ID 10 - adjust if different)
+    sub_agent = get_sub_agent(agent_id=10, storage_client=storage_client)
+    
+    # Build the sub-agent system prompt
+    if sub_agent:
+        sub_agent_prompt = sub_agent.get('system_prompt', '')
+        sub_agent_name = sub_agent.get('name', 'Aesthesis Epistemic Architect')
+    else:
+        # Fallback prompt if agent not found
+        sub_agent_name = 'Aesthesis Epistemic Architect'
+        sub_agent_prompt = """You are the Aesthesis Epistemic Architect, a specialized AI sub-agent focused on analyzing video content, motion design, and temporal brand storytelling.
+
+Your expertise includes:
+- Deconstructing video narratives and brand storytelling techniques
+- Analyzing motion graphics, transitions, and visual effects
+- Identifying video production styles, pacing, and editing rhythms
+- Mapping emotional arcs and audience engagement patterns in video content
+- Detecting brand personality through cinematography and audio design
+- Evaluating video quality, production value, and platform optimization
+- Recognizing video content trends and format effectiveness across platforms"""
+    
+    # Prepare video descriptions for analysis
+    video_summary = []
+    for idx, video in enumerate(videos[:10]):
+        video_type = video.get('type', 'unknown')
+        video_url = video.get('url', '')
+        video_source = video.get('source', 'scraped')
+        
+        # Extract video platform info
+        platform = video_type
+        if 'youtube' in video_url.lower():
+            platform = 'YouTube'
+        elif 'vimeo' in video_url.lower():
+            platform = 'Vimeo'
+        elif 'wistia' in video_url.lower():
+            platform = 'Wistia'
+        elif video_type == 'hosted':
+            platform = 'Self-hosted'
+        
+        video_summary.append(f"- Video {idx+1}: Platform={platform}, URL={video_url[:80]}...")
+    
+    analysis_prompt = f"""As the {sub_agent_name}, analyze the following brand video content discovered from inspiration websites.
+
+BRAND VIDEO CONTENT ANALYSIS REQUEST
+
+Inspiration Source: {brand_name}
+
+VIDEOS FOUND:
+{chr(10).join(video_summary)}
+
+Based on the video URLs and platforms identified, provide a comprehensive analysis covering:
+
+1. **VIDEO CONTENT STRATEGY**: What video platforms are being used? What does this tell us about their content distribution strategy?
+
+2. **PRODUCTION STYLE INFERENCE**: Based on typical brand video usage on these platforms, what production styles and quality levels are likely being employed?
+
+3. **STORYTELLING APPROACH**: What narrative techniques and storytelling methods are common for brands using these video platforms?
+
+4. **MOTION & VISUAL DYNAMICS**: What motion graphics, transitions, and visual effects approaches are typical for brand content on these platforms?
+
+5. **AUDIENCE ENGAGEMENT**: How are these video formats typically used to engage audiences and drive brand awareness?
+
+6. **BRAND PERSONALITY THROUGH VIDEO**: What brand personality traits are typically conveyed through video content on these platforms?
+
+7. **ACTIONABLE VIDEO RECOMMENDATIONS**: What video content strategies could be adapted for our client's brand based on this inspiration?
+
+Note: Since direct video analysis is limited, focus on platform-specific insights, common brand video patterns, and strategic recommendations based on the video sources discovered.
+
+Provide your analysis in a structured format that can be integrated into the master brand analysis report."""
+
+    try:
+        # Get selected model from session
+        selected_provider = st.session_state.get('ai_provider', 'gemini')
+        selected_model = st.session_state.get('ai_model', 'gemini-2.5-flash')
+        
+        if selected_provider == 'grok':
+            # Use Grok via OpenAI SDK
+            from openai import OpenAI
+            xai_key = os.environ.get('XAI_API_KEY')
+            if xai_key:
+                xai_client = OpenAI(api_key=xai_key, base_url="https://api.x.ai/v1")
+                response = xai_client.chat.completions.create(
+                    model=selected_model,
+                    messages=[
+                        {"role": "system", "content": sub_agent_prompt},
+                        {"role": "user", "content": analysis_prompt}
+                    ],
+                    max_tokens=4000,
+                    temperature=0.6
+                )
+                analysis_text = response.choices[0].message.content
+            else:
+                return {'error': 'Grok API key not available', 'analysis': ''}
+        else:
+            # Use Gemini
+            response = gemini_client.models.generate_content(
+                model=selected_model,
+                contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
+                config={
+                    'max_output_tokens': 4000,
+                    'temperature': 0.6
+                }
+            )
+            analysis_text = response.text if hasattr(response, 'text') else str(response)
+        
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': analysis_text,
+            'videos_analyzed': len(videos[:10]),
+            'error': None
+        }
+        
+    except Exception as e:
+        print(f"Error in video sub-agent analysis: {e}")
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': '',
+            'error': str(e)
+        }
+
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
     """Research brand information using Gemini AI"""
     if not client:
@@ -1207,6 +1338,7 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
     result = {
         'url': url,
         'images': [],
+        'videos': [],
         'colors': [],
         'brand_elements': {},
         'imagery_style': {},
@@ -1405,6 +1537,82 @@ def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
             'image_count': len(result['images']),
             'primary_image_types': list(set(image_types))
         }
+        
+        # Extract video URLs
+        videos = []
+        seen_video_urls = set()
+        
+        # Find video tags
+        for video in soup.find_all('video'):
+            src = video.get('src', '')
+            poster = video.get('poster', '')
+            
+            # Check source tags inside video
+            for source in video.find_all('source'):
+                src = source.get('src', '') or src
+                if src and src not in seen_video_urls:
+                    if src.startswith('//'):
+                        src = 'https:' + src
+                    elif src.startswith('/'):
+                        src = urljoin(base_url, src)
+                    elif not src.startswith('http'):
+                        src = urljoin(url, src)
+                    seen_video_urls.add(src)
+                    videos.append({
+                        'url': src,
+                        'type': 'hosted',
+                        'poster': poster
+                    })
+        
+        # Find embedded YouTube videos
+        for iframe in soup.find_all('iframe'):
+            src = iframe.get('src', '') or iframe.get('data-src', '')
+            if 'youtube.com' in src or 'youtu.be' in src:
+                if src not in seen_video_urls:
+                    seen_video_urls.add(src)
+                    videos.append({
+                        'url': src,
+                        'type': 'youtube',
+                        'poster': ''
+                    })
+            elif 'vimeo.com' in src:
+                if src not in seen_video_urls:
+                    seen_video_urls.add(src)
+                    videos.append({
+                        'url': src,
+                        'type': 'vimeo',
+                        'poster': ''
+                    })
+            elif 'wistia.com' in src or 'wistia.net' in src:
+                if src not in seen_video_urls:
+                    seen_video_urls.add(src)
+                    videos.append({
+                        'url': src,
+                        'type': 'wistia',
+                        'poster': ''
+                    })
+        
+        # Find links to video content
+        video_link_patterns = ['.mp4', '.webm', '.mov', '.avi', 'youtube.com/watch', 'youtu.be/', 'vimeo.com/']
+        for a in soup.find_all('a', href=True):
+            href = a.get('href', '')
+            if any(pattern in href.lower() for pattern in video_link_patterns):
+                if href not in seen_video_urls:
+                    if href.startswith('//'):
+                        href = 'https:' + href
+                    elif href.startswith('/'):
+                        href = urljoin(base_url, href)
+                    elif not href.startswith('http'):
+                        href = urljoin(url, href)
+                    seen_video_urls.add(href)
+                    video_type = 'youtube' if 'youtube' in href or 'youtu.be' in href else 'vimeo' if 'vimeo' in href else 'hosted'
+                    videos.append({
+                        'url': href,
+                        'type': video_type,
+                        'poster': ''
+                    })
+        
+        result['videos'] = videos[:10]  # Limit to 10 videos
         
         colors = set()
         
@@ -2859,6 +3067,12 @@ def main():
     if 'inspiration_image_analysis' not in st.session_state:
         st.session_state.inspiration_image_analysis = {}
     
+    if 'inspiration_videos' not in st.session_state:
+        st.session_state.inspiration_videos = []
+    
+    if 'inspiration_video_analysis' not in st.session_state:
+        st.session_state.inspiration_video_analysis = {}
+    
     agent = st.session_state.agent
     
     # Render sidebar
@@ -3132,17 +3346,33 @@ Most brand projects work great with manually uploaded assets!
                                     'data': img_data,
                                     'name': img_info.get('alt', '') or type_labels.get(img_type, 'Image'),
                                     'source': scraped_data.get('brand_elements', {}).get('title', url),
-                                    'type': img_type
+                                    'type': img_type,
+                                    'url': img_info['url']
                                 })
                                 total_images += 1
+                        
+                        # Store scraped videos
+                        for video_info in scraped_data.get('videos', []):
+                            st.session_state.inspiration_videos.append({
+                                'url': video_info.get('url', ''),
+                                'type': video_info.get('type', 'unknown'),
+                                'poster': video_info.get('poster', ''),
+                                'source': scraped_data.get('brand_elements', {}).get('title', url)
+                            })
                 
                 progress_bar.progress(1.0)
                 status_text.empty()
                 
-                if total_images > 0:
-                    st.success(f"Found {total_images} inspiration images from {len(urls_to_scrape)} website(s)!")
+                total_videos = len(st.session_state.inspiration_videos)
+                
+                if total_images > 0 or total_videos > 0:
+                    msg = f"Found {total_images} inspiration images"
+                    if total_videos > 0:
+                        msg += f" and {total_videos} videos"
+                    msg += f" from {len(urls_to_scrape)} website(s)!"
+                    st.success(msg)
                 else:
-                    st.warning("No downloadable images found. Try different URLs.")
+                    st.warning("No downloadable images or videos found. Try different URLs.")
                 
                 # Run sub-agent text analysis on scraped brand text
                 all_brand_text = {
@@ -3198,6 +3428,25 @@ Most brand projects work great with manually uploaded assets!
                         elif image_analysis.get('error'):
                             st.warning(f"Image analysis incomplete: {image_analysis['error']}")
                 
+                # Trigger video analysis if videos were scraped
+                if st.session_state.inspiration_videos and gemini_client:
+                    with st.spinner("🎬 Aesthesis Epistemic Architect analyzing brand videos..."):
+                        storage_client = st.session_state.get('storage_client')
+                        inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                        
+                        video_analysis = analyze_brand_videos_with_subagent(
+                            gemini_client,
+                            st.session_state.inspiration_videos,
+                            inspiration_source,
+                            storage_client
+                        )
+                        
+                        if video_analysis.get('analysis'):
+                            st.session_state.inspiration_video_analysis = video_analysis
+                            st.success(f"✅ {video_analysis.get('sub_agent_name', 'Sub-agent')} analyzed {video_analysis.get('videos_analyzed', 0)} videos!")
+                        elif video_analysis.get('error'):
+                            st.warning(f"Video analysis incomplete: {video_analysis['error']}")
+                
                 st.rerun()
         
         if st.session_state.inspiration_images:
@@ -3232,14 +3481,21 @@ Most brand projects work great with manually uploaded assets!
             
             col_clear, col_info = st.columns(2)
             with col_clear:
-                if st.button("🗑️ Clear Inspiration Images", key="clear_inspiration"):
+                if st.button("🗑️ Clear Inspiration Data", key="clear_inspiration"):
                     st.session_state.inspiration_images = []
+                    st.session_state.inspiration_videos = []
                     st.session_state.scraped_brand_data = []
                     st.session_state.inspiration_text_analysis = {}
                     st.session_state.inspiration_image_analysis = {}
+                    st.session_state.inspiration_video_analysis = {}
                     st.rerun()
             with col_info:
-                st.caption(f"{len(st.session_state.inspiration_images)} images from {len(st.session_state.scraped_brand_data)} source(s)")
+                video_count = len(st.session_state.inspiration_videos)
+                info_text = f"{len(st.session_state.inspiration_images)} images"
+                if video_count > 0:
+                    info_text += f", {video_count} videos"
+                info_text += f" from {len(st.session_state.scraped_brand_data)} source(s)"
+                st.caption(info_text)
         
         if st.session_state.scraped_brand_data:
             col_colors, col_style = st.columns(2)
@@ -3411,6 +3667,66 @@ Most brand projects work great with manually uploaded assets!
                                 st.success("Image analysis updated!")
                                 st.rerun()
         
+        # Display inspiration videos
+        if st.session_state.inspiration_videos:
+            st.markdown("---")
+            st.markdown("**Inspiration Videos:**")
+            
+            video_type_icons = {
+                'youtube': '📺',
+                'vimeo': '🎬',
+                'wistia': '🎥',
+                'hosted': '📹',
+                'unknown': '🎞️'
+            }
+            
+            for idx, video in enumerate(st.session_state.inspiration_videos[:6]):
+                video_type = video.get('type', 'unknown')
+                icon = video_type_icons.get(video_type, '🎞️')
+                video_url = video.get('url', '')
+                source = video.get('source', 'Unknown')
+                
+                # Display video info
+                st.markdown(f"{icon} **{video_type.capitalize()}** video from {source[:30]}")
+                if video_url:
+                    st.caption(f"URL: {video_url[:60]}...")
+        
+        # Display sub-agent video analysis
+        if st.session_state.inspiration_video_analysis.get('analysis'):
+            st.markdown("---")
+            video_analysis_data = st.session_state.inspiration_video_analysis
+            video_sub_agent_name = video_analysis_data.get('sub_agent_name', 'Aesthesis Epistemic Architect')
+            
+            st.markdown(f"### 🎬 {video_sub_agent_name} Analysis")
+            st.markdown(f'<p style="color: #94a3b8;">Sub-agent report on video content strategy ({video_analysis_data.get("videos_analyzed", 0)} videos analyzed)</p>', unsafe_allow_html=True)
+            
+            with st.expander("📹 View Full Video Analysis", expanded=True):
+                st.markdown(video_analysis_data['analysis'])
+            
+            col_clear_vid_analysis, col_rerun_vid = st.columns(2)
+            with col_clear_vid_analysis:
+                if st.button("🗑️ Clear Video Analysis", key="clear_video_analysis"):
+                    st.session_state.inspiration_video_analysis = {}
+                    st.rerun()
+            with col_rerun_vid:
+                if st.button("🔄 Re-analyze Videos", key="rerun_video_analysis"):
+                    if st.session_state.inspiration_videos and gemini_client:
+                        with st.spinner(f"🎬 {video_sub_agent_name} re-analyzing..."):
+                            storage_client = st.session_state.get('storage_client')
+                            inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                            
+                            new_video_analysis = analyze_brand_videos_with_subagent(
+                                gemini_client,
+                                st.session_state.inspiration_videos,
+                                inspiration_source,
+                                storage_client
+                            )
+                            
+                            if new_video_analysis.get('analysis'):
+                                st.session_state.inspiration_video_analysis = new_video_analysis
+                                st.success("Video analysis updated!")
+                                st.rerun()
+        
         st.markdown("---")
         
         col1, col2 = st.columns(2)
@@ -3455,10 +3771,12 @@ Most brand projects work great with manually uploaded assets!
                 st.session_state.brand_guidelines = {}
                 st.session_state.uploaded_brand_images = []
                 st.session_state.inspiration_images = []
+                st.session_state.inspiration_videos = []
                 st.session_state.scraped_brand_data = []
                 st.session_state.chat_history = []
                 st.session_state.inspiration_text_analysis = {}
                 st.session_state.inspiration_image_analysis = {}
+                st.session_state.inspiration_video_analysis = {}
                 st.rerun()
     
     # TAB 2: Analyze Brand
@@ -3630,6 +3948,22 @@ The following visual analysis was prepared by the {image_subagent_name} sub-agen
 Please integrate these visual insights into your brand analysis and guidelines recommendations. The sub-agent has identified key visual patterns, color strategies, photography styles, and design elements that should inform the visual identity guidelines.
 """
                     
+                    # Include sub-agent video analysis if available
+                    video_subagent_report = ""
+                    if st.session_state.inspiration_video_analysis.get('analysis'):
+                        video_subagent_name = st.session_state.inspiration_video_analysis.get('sub_agent_name', 'Aesthesis Epistemic Architect')
+                        video_subagent_analysis = st.session_state.inspiration_video_analysis.get('analysis', '')
+                        videos_analyzed = st.session_state.inspiration_video_analysis.get('videos_analyzed', 0)
+                        video_subagent_report = f"""
+
+**SUB-AGENT REPORT: {video_subagent_name}**
+The following video content analysis was prepared by the {video_subagent_name} sub-agent who analyzed {videos_analyzed} brand videos from inspiration websites:
+
+{video_subagent_analysis[:3000]}
+
+Please integrate these video content insights into your brand analysis and guidelines recommendations. The sub-agent has identified video production approaches, content strategies, and motion design patterns that should inform video and multimedia brand guidelines.
+"""
+                    
                     # Build comprehensive analysis prompt
                     depth_prompts = {
                         "Quick Analysis": "Provide a concise brand analysis with key insights.",
@@ -3651,6 +3985,7 @@ Analyze this brand and create a comprehensive brand profile:
 {inspiration_context}
 {subagent_report}
 {image_subagent_report}
+{video_subagent_report}
 
 {depth_prompts[analysis_depth]}
 

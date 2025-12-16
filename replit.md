@@ -44,6 +44,13 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Sub-agent report integrated into master brand analysis for visual guidelines
   - UI displays image analysis in expandable section with re-analyze capability
   - Uses Gemini Vision or Grok Vision for actual image analysis
+- **Brand Inspiration Video Analysis with Sub-Agent**:
+  - Scrapes video URLs from inspiration websites (YouTube, Vimeo, Wistia, self-hosted)
+  - **Aesthesis Epistemic Architect** sub-agent (Agent ID 10) analyzes brand video content
+  - Analyzes video production styles, storytelling approaches, motion design patterns
+  - Identifies video content strategy and platform-specific insights
+  - Sub-agent report integrated into master brand analysis for video/multimedia guidelines
+  - UI displays scraped videos and video analysis in expandable section with re-analyze capability
 - **Output Template System**: Import custom templates for guideline exports with placeholders
 
 **Dec 4, 2025 Updates**:
