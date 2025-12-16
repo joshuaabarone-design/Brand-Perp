@@ -2727,22 +2727,66 @@ def render_sidebar(db_engine, agent):
         """, unsafe_allow_html=True)
         
         agent_source = agent.get('source', 'local')
-        if agent_source == 'agentforge':
-            st.caption(f"📄 {agent.get('document_name', 'AgentForge')} (AgentForge)")
-        else:
-            st.caption(f"📄 {agent.get('document_name', 'Built-in')}")
+        source_label = "AgentForge" if agent_source == 'agentforge' else "Built-in"
         
-        # Refresh agent button - pulls latest from AgentForge
+        # Refresh agent button
         storage_client = st.session_state.get('storage_client')
-        if st.button("🔄 Refresh from AgentForge", use_container_width=True, help="Pull latest agent updates from AgentForge"):
-            with st.spinner("Fetching agent from AgentForge..."):
+        if st.button("🔄 Refresh Agent", use_container_width=True, help="Pull latest from AgentForge"):
+            with st.spinner("Fetching..."):
                 refreshed = refresh_agent_from_agentforge(agent_id=7, storage_client=storage_client)
                 if refreshed:
-                    st.success(f"Agent '{refreshed.get('name', 'Agent')}' updated from AgentForge!")
+                    st.success("Agent updated!")
                     st.session_state.chat_history = []
                     st.rerun()
                 else:
-                    st.warning("Could not fetch agent from AgentForge. Using local agent.")
+                    st.warning("Could not refresh. Using cached agent.")
+        
+        # Sub-Agents Section
+        st.markdown("---")
+        st.markdown("### 🤖 Agent System")
+        
+        doc_name = agent.get('document_name', 'agent_7.json')
+        st.markdown(f"""
+        <div style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <div style="width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite;"></div>
+                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem;">Master Agent</span>
+                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 4px;">{source_label}</span>
+            </div>
+            <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">{agent.get('name', 'Cognitive Brand Systems Architect')}</div>
+            <div style="color: #94a3b8; font-size: 0.75rem; margin-top: 4px;">ID: 7 • 📄 {doc_name}</div>
+        </div>
+        """, unsafe_allow_html=True)
+        
+        st.markdown("""
+        <div style="padding: 10px; background: rgba(30, 41, 59, 0.5); border-radius: 8px; border: 1px solid rgba(71, 85, 105, 0.3);">
+            <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Sub-Agents</div>
+            
+            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(71, 85, 105, 0.3);">
+                <div style="font-size: 1rem;">📝</div>
+                <div>
+                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Epistemic Signal Architect</div>
+                    <div style="color: #64748b; font-size: 0.7rem;">ID: 8 • Text & messaging analysis</div>
+                </div>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(71, 85, 105, 0.3);">
+                <div style="font-size: 1rem;">🖼️</div>
+                <div>
+                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Photocognition Systems Architect</div>
+                    <div style="color: #64748b; font-size: 0.7rem;">ID: 9 • Visual identity analysis</div>
+                </div>
+            </div>
+            
+            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0;">
+                <div style="font-size: 1rem;">🎬</div>
+                <div>
+                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Aesthesis Epistemic Architect</div>
+                    <div style="color: #64748b; font-size: 0.7rem;">ID: 10 • Video content analysis</div>
+                </div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
         
         # AI Provider and Model Selection
         st.markdown("---")
@@ -2875,28 +2919,25 @@ def render_sidebar(db_engine, agent):
             """, unsafe_allow_html=True)
             render_email_login()
         
-        # Agent selection (if logged in)
+        # Custom Agent selection (if logged in and has custom agents)
         if db_engine and st.session_state.get('current_user'):
-            st.markdown("---")
-            st.markdown("### Switch Agent")
-            
             user_agents = list_user_agents(db_engine)
             
             if user_agents:
-                agent_options = ["Brand Forge AI (Default)"] + [
-                    f"{a.get('name', 'Unnamed')}"
-                    for a in user_agents
-                ]
+                st.markdown("---")
+                st.markdown("### Custom Agents")
+                
+                agent_options = ["Default"] + [a.get('name', 'Unnamed') for a in user_agents]
                 
                 selected = st.selectbox(
-                    "Select agent",
+                    "Agent",
                     agent_options,
                     key="agent_selector",
                     label_visibility="collapsed"
                 )
                 
-                if st.button("Load Selected", use_container_width=True):
-                    if selected == "Brand Forge AI (Default)":
+                if st.button("Load", use_container_width=True):
+                    if selected == "Default":
                         st.session_state.agent = get_default_agent()
                         st.session_state.chat_history = []
                         st.rerun()
@@ -2911,90 +2952,88 @@ def render_sidebar(db_engine, agent):
         
         # Quick actions
         st.markdown("---")
-        st.markdown("### Quick Actions")
+        st.markdown("### Actions")
         
-        if st.button("🔄 New Conversation", use_container_width=True):
-            st.session_state.chat_history = []
-            st.rerun()
+        col1, col2 = st.columns(2)
+        with col1:
+            if st.button("🔄 New Chat", use_container_width=True, help="Start fresh conversation"):
+                st.session_state.chat_history = []
+                st.rerun()
+        with col2:
+            if st.button("🆕 New Brand", use_container_width=True, help="Start new brand project"):
+                st.session_state.brand_profile = {}
+                st.session_state.brand_analysis = ''
+                st.session_state.brand_guidelines = {}
+                st.session_state.uploaded_brand_images = []
+                st.session_state.inspiration_results = {}
+                st.session_state.inspiration_images = []
+                st.session_state.inspiration_videos = []
+                st.session_state.scraped_brand_data = []
+                st.session_state.inspiration_text_analysis = {}
+                st.session_state.inspiration_image_analysis = {}
+                st.session_state.inspiration_video_analysis = {}
+                st.session_state.output_template = ''
+                st.session_state.chat_history = []
+                st.rerun()
         
-        if st.button("🆕 New Brand Project", use_container_width=True):
-            st.session_state.brand_profile = {}
-            st.session_state.brand_analysis = ''
-            st.session_state.brand_guidelines = {}
-            st.session_state.uploaded_brand_images = []
-            st.session_state.inspiration_results = {}
-            st.session_state.inspiration_images = []
-            st.session_state.scraped_brand_data = []
-            st.session_state.inspiration_text_analysis = {}
-            st.session_state.output_template = ''
-            st.session_state.chat_history = []
-            st.rerun()
-        
-        # My Saved Brands section
+        # Saved Brands section
         if db_engine and st.session_state.get('current_user'):
             st.markdown("---")
-            st.markdown("### My Saved Brands")
+            st.markdown("### Saved Brands")
             
             saved_brands = load_brand_guidelines(db_engine)
             
             if saved_brands:
-                brand_options = [f"{b['name']}" for b in saved_brands]
+                brand_options = [b['name'] for b in saved_brands]
                 selected_brand = st.selectbox(
-                    "Select a saved brand",
-                    ["-- Select --"] + brand_options,
+                    "Brand",
+                    brand_options,
                     key="saved_brand_selector",
                     label_visibility="collapsed"
                 )
                 
-                if selected_brand != "-- Select --":
-                    idx = brand_options.index(selected_brand)
-                    brand_data = saved_brands[idx]
-                    
-                    col1, col2 = st.columns(2)
-                    with col1:
-                        if st.button("📂 Load", key="load_brand_btn", use_container_width=True):
-                            guidelines = brand_data.get('guidelines', {})
-                            brand_info = brand_data.get('brand_info', {})
-                            
-                            # Extract and restore output template if saved
-                            saved_template = guidelines.pop('output_template', '') if 'output_template' in guidelines else ''
-                            st.session_state.output_template = saved_template
-                            
-                            st.session_state.brand_guidelines = guidelines
-                            
-                            if brand_info:
-                                st.session_state.brand_profile = {
-                                    'brand_name': brand_info.get('brand_name', brand_data.get('name', '')),
-                                    'industry': brand_info.get('industry', ''),
-                                    'description': brand_info.get('brand_personality', ''),
-                                    'target_audience': brand_info.get('target_audience', ''),
-                                    'website': brand_info.get('website', '')
-                                }
-                            else:
-                                st.session_state.brand_profile = {'brand_name': brand_data.get('name', '')}
-                            
-                            st.session_state.brand_analysis = brand_info.get('additional_context', '') if brand_info else ''
-                            st.success(f"Loaded '{selected_brand}'!")
+                idx = brand_options.index(selected_brand)
+                brand_data = saved_brands[idx]
+                
+                col1, col2 = st.columns(2)
+                with col1:
+                    if st.button("📂 Load", key="load_brand_btn", use_container_width=True):
+                        guidelines = brand_data.get('guidelines', {})
+                        brand_info = brand_data.get('brand_info', {})
+                        
+                        saved_template = guidelines.pop('output_template', '') if 'output_template' in guidelines else ''
+                        st.session_state.output_template = saved_template
+                        st.session_state.brand_guidelines = guidelines
+                        
+                        if brand_info:
+                            st.session_state.brand_profile = {
+                                'brand_name': brand_info.get('brand_name', brand_data.get('name', '')),
+                                'industry': brand_info.get('industry', ''),
+                                'description': brand_info.get('brand_personality', ''),
+                                'target_audience': brand_info.get('target_audience', ''),
+                                'website': brand_info.get('website', '')
+                            }
+                        else:
+                            st.session_state.brand_profile = {'brand_name': brand_data.get('name', '')}
+                        
+                        st.session_state.brand_analysis = brand_info.get('additional_context', '') if brand_info else ''
+                        st.success(f"Loaded!")
+                        st.rerun()
+                
+                with col2:
+                    if st.button("🗑️", key="delete_brand_btn", use_container_width=True, help="Delete brand"):
+                        if delete_brand_guideline(db_engine, brand_data['id']):
+                            st.success("Deleted!")
                             st.rerun()
-                    
-                    with col2:
-                        if st.button("🗑️ Delete", key="delete_brand_btn", use_container_width=True):
-                            if delete_brand_guideline(db_engine, brand_data['id']):
-                                st.success("Deleted!")
-                                st.rerun()
             else:
-                st.caption("No saved brands yet. Save your work in the Guidelines tab.")
+                st.caption("No saved brands yet")
         
-        # Features info
+        # Footer
         st.markdown("---")
         st.markdown("""
-        <div style="color: #94a3b8; font-size: 0.75rem;">
-            <strong style="color: #e2e8f0;">Features:</strong><br>
-            • AI Brand Consultation<br>
-            • Brand Research<br>
-            • Visual Asset Generation<br>
-            • Brand Fluency Analysis<br>
-            • Guidelines Builder
+        <div style="text-align: center; padding: 8px 0;">
+            <div style="font-size: 0.7rem; color: #64748b;">Powered by AgentForge</div>
+            <div style="font-size: 0.65rem; color: #475569; margin-top: 4px;">Multi-Agent Brand Intelligence</div>
         </div>
         """, unsafe_allow_html=True)
 
