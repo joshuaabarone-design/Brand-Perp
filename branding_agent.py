@@ -3027,36 +3027,70 @@ def render_sidebar(db_engine, agent):
         </div>
         """, unsafe_allow_html=True)
         
-        st.markdown("""
-        <style>
-            .sub-agents-box { background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)) !important; }
-            .sub-agents-box * { background: transparent !important; }
-        </style>
-        <div class="sub-agents-box" style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)) !important; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; background: transparent !important;">
-                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem; background: transparent !important;">Sub-Agents</span>
-                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2) !important; padding: 2px 6px; border-radius: 4px;">3 Active</span>
+        # Display sub-agents dynamically from session state
+        sub_agents = st.session_state.get('sub_agents', {})
+        active_count = len([s for s in sub_agents.values() if s.get('source') != 'fallback'])
+        total_count = len(sub_agents)
+        
+        role_icons = {'text': '📝', 'image': '🖼️', 'video': '🎬'}
+        role_labels = {'text': 'Text & messaging', 'image': 'Visual identity', 'video': 'Video content'}
+        
+        sub_agents_html = f"""
+        <div style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
+                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem;">Sub-Agents</span>
+                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 4px;">{active_count}/{total_count} from AgentForge</span>
             </div>
-            
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: transparent !important;">
-                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">📝 Epistemic Signal Architect</div>
+        """
+        
+        for role in ['text', 'image', 'video']:
+            if role in sub_agents:
+                sa = sub_agents[role]
+                icon = role_icons.get(role, '🤖')
+                name = sa.get('name', SUB_AGENT_REGISTRY[role]['name'])
+                agent_id = sa.get('id', SUB_AGENT_REGISTRY[role]['id'])
+                source = sa.get('source', 'unknown')
+                source_label = "AgentForge" if source == 'agentforge' else "Fallback"
+                status_color = "#22c55e" if source == 'agentforge' else "#f59e0b"
+                
+                sub_agents_html += f"""
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                <div style="width: 6px; height: 6px; background: {status_color}; border-radius: 50%;"></div>
+                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">{icon} {name}</div>
             </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px; background: transparent !important;">ID: 8 • Text & messaging analysis</div>
-            
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: transparent !important;">
-                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">🖼️ Photocognition Systems Architect</div>
-            </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px; background: transparent !important;">ID: 9 • Visual identity analysis</div>
-            
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; background: transparent !important;">
-                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">🎬 Aesthesis Epistemic Architect</div>
-            </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; background: transparent !important;">ID: 10 • Video content analysis</div>
-        </div>
-        """, unsafe_allow_html=True)
+            <div style="color: #94a3b8; font-size: 0.7rem; margin-left: 14px; margin-bottom: 8px;">ID: {agent_id} • {role_labels.get(role, role)} • <span style="color: {'#22c55e' if source == 'agentforge' else '#f59e0b'};">{source_label}</span></div>
+                """
+        
+        sub_agents_html += "</div>"
+        st.markdown(sub_agents_html, unsafe_allow_html=True)
+        
+        # Refresh sub-agents button
+        if st.button("🔄 Refresh Sub-Agents", use_container_width=True, help="Pull latest sub-agents from AgentForge"):
+            with st.spinner("Fetching sub-agents..."):
+                storage_client = st.session_state.get('storage_client')
+                refreshed_count = 0
+                for role, info in SUB_AGENT_REGISTRY.items():
+                    sub_agent = fetch_agent_from_agentforge(agent_id=info['id'], storage_client=storage_client)
+                    if sub_agent:
+                        sub_agent['role'] = role
+                        sub_agent['description'] = info['description']
+                        sub_agent['capabilities'] = info['capabilities']
+                        st.session_state.sub_agents[role] = sub_agent
+                        refreshed_count += 1
+                    else:
+                        st.session_state.sub_agents[role] = {
+                            'id': info['id'],
+                            'name': info['name'],
+                            'role': role,
+                            'description': info['description'],
+                            'capabilities': info['capabilities'],
+                            'source': 'fallback'
+                        }
+                if refreshed_count > 0:
+                    st.success(f"Refreshed {refreshed_count} sub-agents!")
+                else:
+                    st.warning("Could not refresh. Using fallback agents.")
+                st.rerun()
         
         # AI Provider and Model Selection
         st.markdown("---")
@@ -3335,6 +3369,29 @@ def main():
         
         st.session_state.agent = agent
         st.session_state.agent_loaded = True
+    
+    # Load sub-agents from AgentForge
+    if 'sub_agents_loaded' not in st.session_state:
+        st.session_state.sub_agents = {}
+        for role, info in SUB_AGENT_REGISTRY.items():
+            sub_agent = fetch_agent_from_agentforge(agent_id=info['id'], storage_client=storage_client)
+            if sub_agent:
+                sub_agent['role'] = role
+                sub_agent['description'] = info['description']
+                sub_agent['capabilities'] = info['capabilities']
+                st.session_state.sub_agents[role] = sub_agent
+                print(f"Loaded sub-agent: {sub_agent.get('name', info['name'])} (ID: {info['id']})")
+            else:
+                # Use fallback from registry
+                st.session_state.sub_agents[role] = {
+                    'id': info['id'],
+                    'name': info['name'],
+                    'role': role,
+                    'description': info['description'],
+                    'capabilities': info['capabilities'],
+                    'source': 'fallback'
+                }
+        st.session_state.sub_agents_loaded = True
     
     if 'user_context' not in st.session_state:
         st.session_state.user_context = {}
