@@ -3029,7 +3029,21 @@ def render_sidebar(db_engine, agent):
         
         # Display sub-agents dynamically from session state
         sub_agents = st.session_state.get('sub_agents', {})
-        active_count = len([s for s in sub_agents.values() if s.get('source') != 'fallback'])
+        
+        # If sub_agents not loaded yet, use registry as fallback display
+        if not sub_agents:
+            sub_agents = {
+                role: {
+                    'id': info['id'],
+                    'name': info['name'],
+                    'role': role,
+                    'description': info['description'],
+                    'source': 'fallback'
+                }
+                for role, info in SUB_AGENT_REGISTRY.items()
+            }
+        
+        active_count = len([s for s in sub_agents.values() if s.get('source') == 'agentforge'])
         total_count = len(sub_agents)
         
         role_icons = {'text': '📝', 'image': '🖼️', 'video': '🎬'}
@@ -3047,9 +3061,9 @@ def render_sidebar(db_engine, agent):
             if role in sub_agents:
                 sa = sub_agents[role]
                 icon = role_icons.get(role, '🤖')
-                name = sa.get('name', SUB_AGENT_REGISTRY[role]['name'])
-                agent_id = sa.get('id', SUB_AGENT_REGISTRY[role]['id'])
-                source = sa.get('source', 'unknown')
+                name = sa.get('name', SUB_AGENT_REGISTRY.get(role, {}).get('name', 'Unknown'))
+                agent_id = sa.get('id', SUB_AGENT_REGISTRY.get(role, {}).get('id', '?'))
+                source = sa.get('source', 'fallback')
                 source_label = "AgentForge" if source == 'agentforge' else "Fallback"
                 status_color = "#22c55e" if source == 'agentforge' else "#f59e0b"
                 
@@ -3058,7 +3072,7 @@ def render_sidebar(db_engine, agent):
                 <div style="width: 6px; height: 6px; background: {status_color}; border-radius: 50%;"></div>
                 <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">{icon} {name}</div>
             </div>
-            <div style="color: #94a3b8; font-size: 0.7rem; margin-left: 14px; margin-bottom: 8px;">ID: {agent_id} • {role_labels.get(role, role)} • <span style="color: {'#22c55e' if source == 'agentforge' else '#f59e0b'};">{source_label}</span></div>
+            <div style="color: #94a3b8; font-size: 0.7rem; margin-left: 14px; margin-bottom: 8px;">ID: {agent_id} • {role_labels.get(role, role)} • <span style="color: {status_color};">{source_label}</span></div>
                 """
         
         sub_agents_html += "</div>"
