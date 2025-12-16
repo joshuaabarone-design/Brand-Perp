@@ -757,23 +757,24 @@ def get_sub_agent(agent_id: int, storage_client=None) -> Optional[Dict[str, Any]
     return sub_agent
 
 # Sub-Agent Registry - defines available sub-agents and their roles
+# IDs match AgentForge Object Storage: agent_4.json, agent_5.json, agent_6.json
 SUB_AGENT_REGISTRY = {
     'text': {
-        'id': 8,
+        'id': 6,
         'name': 'Epistemic Signal Architect',
         'role': 'text_analysis',
         'capabilities': ['messaging analysis', 'linguistic patterns', 'tone detection', 'brand voice', 'copywriting insights'],
         'description': 'Analyzes brand text, messaging, headlines, taglines, and communication patterns'
     },
     'image': {
-        'id': 9,
+        'id': 4,
         'name': 'Photocognition Systems Architect',
         'role': 'visual_analysis',
         'capabilities': ['visual identity', 'color analysis', 'typography', 'photography style', 'design patterns'],
         'description': 'Analyzes brand images, visual identity, color palettes, and design elements'
     },
     'video': {
-        'id': 10,
+        'id': 5,
         'name': 'Aesthesis Epistemic Architect',
         'role': 'video_analysis',
         'capabilities': ['video content', 'motion design', 'storytelling', 'production style', 'multimedia strategy'],
