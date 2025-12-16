@@ -352,6 +352,64 @@ AGENTFORGE_STYLE = """
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     
+    /* Fix text visibility on light backgrounds */
+    .stTextInput input, .stTextArea textarea, .stSelectbox select {
+        color: #1e293b !important;
+        background-color: #f8fafc !important;
+    }
+    
+    .stTextInput input::placeholder, .stTextArea textarea::placeholder {
+        color: #64748b !important;
+    }
+    
+    /* Data editor and tables with light backgrounds */
+    [data-testid="stDataFrame"], [data-testid="stTable"] {
+        color: #1e293b !important;
+    }
+    
+    [data-testid="stDataFrame"] td, [data-testid="stDataFrame"] th,
+    [data-testid="stTable"] td, [data-testid="stTable"] th {
+        color: #1e293b !important;
+    }
+    
+    /* Multiselect tags */
+    .stMultiSelect [data-baseweb="tag"] {
+        color: #1e293b !important;
+        background-color: #e2e8f0 !important;
+    }
+    
+    /* Number input */
+    .stNumberInput input {
+        color: #1e293b !important;
+        background-color: #f8fafc !important;
+    }
+    
+    /* Date/time inputs */
+    .stDateInput input, .stTimeInput input {
+        color: #1e293b !important;
+        background-color: #f8fafc !important;
+    }
+    
+    /* Select box dropdown items */
+    [data-baseweb="select"] [data-baseweb="menu"] {
+        background-color: #1e293b !important;
+    }
+    
+    [data-baseweb="select"] [data-baseweb="menu"] li {
+        color: #f1f5f9 !important;
+    }
+    
+    /* File uploader text */
+    .stFileUploader section {
+        color: #f1f5f9 !important;
+    }
+    
+    /* Slider labels */
+    .stSlider [data-testid="stTickBarMin"], 
+    .stSlider [data-testid="stTickBarMax"] {
+        color: #94a3b8 !important;
+    }
+    
     /* Custom scrollbar */
     ::-webkit-scrollbar {
         width: 8px;
