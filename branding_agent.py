@@ -4200,6 +4200,9 @@ Most brand projects work great with manually uploaded assets!
         st.markdown("### Analyze Brand")
         st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
         
+        # Debug: Show brand profile state
+        print(f"DEBUG - brand_profile: {st.session_state.brand_profile}")
+        
         # Check if brand profile exists
         if not st.session_state.brand_profile.get('brand_name'):
             st.warning("Please set up your brand first in the Brand Setup tab.")
