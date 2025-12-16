@@ -3028,30 +3028,30 @@ def render_sidebar(db_engine, agent):
         """, unsafe_allow_html=True)
         
         st.markdown("""
-        <div style="padding: 10px; background: rgba(30, 41, 59, 0.5); border-radius: 8px; border: 1px solid rgba(71, 85, 105, 0.3);">
-            <div style="font-size: 0.75rem; color: #94a3b8; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Sub-Agents</div>
+        <div style="padding: 12px; background: #1e293b; border-radius: 8px; border: 1px solid #475569;">
+            <div style="font-size: 0.75rem; color: #a78bfa; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Sub-Agents</div>
             
-            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(71, 85, 105, 0.3);">
-                <div style="font-size: 1rem;">📝</div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 8px; background: #334155; border-radius: 6px;">
+                <div style="font-size: 1.2rem;">📝</div>
                 <div>
-                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Epistemic Signal Architect</div>
-                    <div style="color: #64748b; font-size: 0.7rem;">ID: 8 • Text & messaging analysis</div>
+                    <div style="color: #ffffff; font-size: 0.85rem; font-weight: 600;">Epistemic Signal Architect</div>
+                    <div style="color: #94a3b8; font-size: 0.75rem;">ID: 8 • Text & messaging analysis</div>
                 </div>
             </div>
             
-            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid rgba(71, 85, 105, 0.3);">
-                <div style="font-size: 1rem;">🖼️</div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 8px; background: #334155; border-radius: 6px;">
+                <div style="font-size: 1.2rem;">🖼️</div>
                 <div>
-                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Photocognition Systems Architect</div>
-                    <div style="color: #64748b; font-size: 0.7rem;">ID: 9 • Visual identity analysis</div>
+                    <div style="color: #ffffff; font-size: 0.85rem; font-weight: 600;">Photocognition Systems Architect</div>
+                    <div style="color: #94a3b8; font-size: 0.75rem;">ID: 9 • Visual identity analysis</div>
                 </div>
             </div>
             
-            <div style="display: flex; align-items: center; gap: 8px; padding: 8px 0;">
-                <div style="font-size: 1rem;">🎬</div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 10px; background: #334155; border-radius: 6px;">
+                <div style="font-size: 1.2rem;">🎬</div>
                 <div>
-                    <div style="color: #e2e8f0; font-size: 0.8rem; font-weight: 500;">Aesthesis Epistemic Architect</div>
-                    <div style="color: #64748b; font-size: 0.7rem;">ID: 10 • Video content analysis</div>
+                    <div style="color: #ffffff; font-size: 0.85rem; font-weight: 600;">Aesthesis Epistemic Architect</div>
+                    <div style="color: #94a3b8; font-size: 0.75rem;">ID: 10 • Video content analysis</div>
                 </div>
             </div>
         </div>
