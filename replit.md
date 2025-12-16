@@ -37,6 +37,13 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Sub-agent analyzes linguistic patterns, tone, cognitive triggers, and brand personality
   - Sub-agent report is integrated into master brand analysis for comprehensive insights
   - UI displays scraped text in expandable section with re-analyze capability
+- **Brand Inspiration Image Analysis with Sub-Agent**:
+  - **Photocognition Systems Architect** sub-agent (Agent ID 9) analyzes scraped brand images
+  - Analyzes visual identity systems, color palettes, typography, photography styles
+  - Identifies brand personality through visual design choices
+  - Sub-agent report integrated into master brand analysis for visual guidelines
+  - UI displays image analysis in expandable section with re-analyze capability
+  - Uses Gemini Vision or Grok Vision for actual image analysis
 - **Output Template System**: Import custom templates for guideline exports with placeholders
 
 **Dec 4, 2025 Updates**:

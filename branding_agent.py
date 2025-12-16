@@ -818,6 +818,195 @@ Provide your analysis in a structured format that can be integrated into the mas
             'error': str(e)
         }
 
+def analyze_brand_images_with_subagent(gemini_client, images: List[Dict[str, Any]], brand_name: str, storage_client=None) -> Dict[str, Any]:
+    """
+    Use the Photocognition Systems Architect sub-agent to analyze scraped brand images.
+    Returns analysis that will be reported to the master agent.
+    """
+    if not gemini_client:
+        return {'error': 'AI client not available', 'analysis': ''}
+    
+    if not images:
+        return {'error': 'No images to analyze', 'analysis': ''}
+    
+    # Fetch the Photocognition Systems Architect sub-agent (ID 9)
+    sub_agent = get_sub_agent(agent_id=9, storage_client=storage_client)
+    
+    # Build the sub-agent system prompt
+    if sub_agent:
+        sub_agent_prompt = sub_agent.get('system_prompt', '')
+        sub_agent_name = sub_agent.get('name', 'Photocognition Systems Architect')
+    else:
+        # Fallback prompt if agent not found
+        sub_agent_name = 'Photocognition Systems Architect'
+        sub_agent_prompt = """You are the Photocognition Systems Architect, a specialized AI sub-agent focused on analyzing visual brand elements, imagery patterns, and design systems.
+
+Your expertise includes:
+- Deconstructing visual brand identities and design systems
+- Analyzing color palettes, typography choices, and visual hierarchies
+- Identifying photographic styles, image treatments, and visual themes
+- Mapping visual consistency across brand touchpoints
+- Detecting brand personality through visual design choices
+- Evaluating aesthetic quality, composition, and visual impact
+- Recognizing design trends and visual language patterns"""
+    
+    # Prepare image descriptions and URLs for analysis
+    image_summary = []
+    image_parts = []
+    
+    for idx, img in enumerate(images[:10]):  # Limit to 10 images
+        img_type = img.get('type', 'general')
+        img_url = img.get('url', '')
+        img_source = img.get('source', 'unknown')
+        image_summary.append(f"- Image {idx+1}: Type={img_type}, Source={img_source}")
+        
+        # Try to fetch and include actual image data for vision analysis
+        if img_url:
+            try:
+                import requests
+                headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+                img_response = requests.get(img_url, headers=headers, timeout=10)
+                if img_response.status_code == 200:
+                    import base64
+                    img_base64 = base64.b64encode(img_response.content).decode('utf-8')
+                    content_type = img_response.headers.get('content-type', 'image/jpeg')
+                    image_parts.append({
+                        'inline_data': {
+                            'mime_type': content_type.split(';')[0],
+                            'data': img_base64
+                        }
+                    })
+            except Exception as e:
+                print(f"Could not fetch image {idx+1}: {e}")
+    
+    analysis_prompt = f"""As the {sub_agent_name}, analyze the following brand images scraped from inspiration websites.
+
+BRAND INSPIRATION IMAGES ANALYSIS REQUEST
+
+Inspiration Source: {brand_name}
+
+IMAGES COLLECTED:
+{chr(10).join(image_summary)}
+
+Analyze these visual brand elements and provide a comprehensive report covering:
+
+1. **VISUAL IDENTITY SYSTEM**: What design patterns, visual language, and brand identity elements are present?
+
+2. **COLOR ANALYSIS**: What color palette is being used? Primary colors, accent colors, and their psychological impact?
+
+3. **TYPOGRAPHY & LAYOUT**: What can you observe about typographic choices, spacing, and visual hierarchy?
+
+4. **PHOTOGRAPHY STYLE**: What photographic style, image treatments, or visual themes are present?
+
+5. **BRAND PERSONALITY THROUGH VISUALS**: What personality traits come through in the visual design? (modern, premium, playful, corporate, etc.)
+
+6. **DESIGN QUALITY & CONSISTENCY**: How cohesive is the visual system? What makes it effective?
+
+7. **ACTIONABLE VISUAL RECOMMENDATIONS**: What specific visual elements could be adapted or inspired from for our client's brand?
+
+Provide your analysis in a structured format that can be integrated into the master brand analysis report."""
+
+    try:
+        # Get selected model from session
+        selected_provider = st.session_state.get('ai_provider', 'gemini')
+        selected_model = st.session_state.get('ai_model', 'gemini-2.5-flash')
+        
+        # For image analysis, prefer Gemini with vision or Grok Vision
+        if image_parts and selected_provider == 'gemini':
+            # Use Gemini with actual images - correct format with "parts" wrapper
+            parts_list = [{"text": f"{sub_agent_prompt}\n\n{analysis_prompt}"}]
+            for img_part in image_parts[:5]:
+                parts_list.append(img_part)  # Each image_part is already in {"inline_data": {...}} format
+            
+            response = gemini_client.models.generate_content(
+                model=selected_model,
+                contents=[{"parts": parts_list}],
+                config={
+                    'max_output_tokens': 4000,
+                    'temperature': 0.6
+                }
+            )
+            analysis_text = response.text if hasattr(response, 'text') else str(response)
+        elif image_parts:
+            # Use Grok Vision for image analysis
+            from openai import OpenAI
+            xai_key = os.environ.get('XAI_API_KEY')
+            if xai_key:
+                xai_client = OpenAI(api_key=xai_key, base_url="https://api.x.ai/v1")
+                
+                # Build messages with images for Grok Vision
+                image_content = [{"type": "text", "text": f"{sub_agent_prompt}\n\n{analysis_prompt}"}]
+                for img_part in image_parts[:5]:
+                    image_content.append({
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:{img_part['inline_data']['mime_type']};base64,{img_part['inline_data']['data']}"
+                        }
+                    })
+                
+                response = xai_client.chat.completions.create(
+                    model="grok-2-vision-1212",
+                    messages=[{"role": "user", "content": image_content}],
+                    max_tokens=4000,
+                    temperature=0.6
+                )
+                analysis_text = response.choices[0].message.content
+            else:
+                # Fallback to text-only analysis
+                response = gemini_client.models.generate_content(
+                    model=selected_model,
+                    contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
+                    config={
+                        'max_output_tokens': 4000,
+                        'temperature': 0.6
+                    }
+                )
+                analysis_text = response.text if hasattr(response, 'text') else str(response)
+        else:
+            # Text-only analysis (no image data available)
+            if selected_provider == 'grok':
+                from openai import OpenAI
+                xai_key = os.environ.get('XAI_API_KEY')
+                if xai_key:
+                    xai_client = OpenAI(api_key=xai_key, base_url="https://api.x.ai/v1")
+                    response = xai_client.chat.completions.create(
+                        model=selected_model,
+                        messages=[
+                            {"role": "system", "content": sub_agent_prompt},
+                            {"role": "user", "content": analysis_prompt}
+                        ],
+                        max_tokens=4000,
+                        temperature=0.6
+                    )
+                    analysis_text = response.choices[0].message.content
+                else:
+                    return {'error': 'Grok API key not available', 'analysis': ''}
+            else:
+                response = gemini_client.models.generate_content(
+                    model=selected_model,
+                    contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
+                    config={
+                        'max_output_tokens': 4000,
+                        'temperature': 0.6
+                    }
+                )
+                analysis_text = response.text if hasattr(response, 'text') else str(response)
+        
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': analysis_text,
+            'images_analyzed': len(images[:10]),
+            'error': None
+        }
+        
+    except Exception as e:
+        print(f"Error in image sub-agent analysis: {e}")
+        return {
+            'sub_agent_name': sub_agent_name,
+            'analysis': '',
+            'error': str(e)
+        }
+
 def search_brand_with_gemini(client, query: str, search_type: str = "general") -> Optional[Dict[str, Any]]:
     """Research brand information using Gemini AI"""
     if not client:
@@ -2667,6 +2856,9 @@ def main():
     if 'inspiration_text_analysis' not in st.session_state:
         st.session_state.inspiration_text_analysis = {}
     
+    if 'inspiration_image_analysis' not in st.session_state:
+        st.session_state.inspiration_image_analysis = {}
+    
     agent = st.session_state.agent
     
     # Render sidebar
@@ -2987,6 +3179,25 @@ Most brand projects work great with manually uploaded assets!
                         elif text_analysis.get('error'):
                             st.warning(f"Text analysis incomplete: {text_analysis['error']}")
                 
+                # Also trigger image analysis if images were scraped
+                if st.session_state.inspiration_images and gemini_client:
+                    with st.spinner("📸 Photocognition Systems Architect analyzing brand imagery..."):
+                        storage_client = st.session_state.get('storage_client')
+                        inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                        
+                        image_analysis = analyze_brand_images_with_subagent(
+                            gemini_client,
+                            st.session_state.inspiration_images,
+                            inspiration_source,
+                            storage_client
+                        )
+                        
+                        if image_analysis.get('analysis'):
+                            st.session_state.inspiration_image_analysis = image_analysis
+                            st.success(f"✅ {image_analysis.get('sub_agent_name', 'Sub-agent')} analyzed {image_analysis.get('images_analyzed', 0)} images!")
+                        elif image_analysis.get('error'):
+                            st.warning(f"Image analysis incomplete: {image_analysis['error']}")
+                
                 st.rerun()
         
         if st.session_state.inspiration_images:
@@ -3025,6 +3236,7 @@ Most brand projects work great with manually uploaded assets!
                     st.session_state.inspiration_images = []
                     st.session_state.scraped_brand_data = []
                     st.session_state.inspiration_text_analysis = {}
+                    st.session_state.inspiration_image_analysis = {}
                     st.rerun()
             with col_info:
                 st.caption(f"{len(st.session_state.inspiration_images)} images from {len(st.session_state.scraped_brand_data)} source(s)")
@@ -3163,6 +3375,42 @@ Most brand projects work great with manually uploaded assets!
                                 st.success("Analysis updated!")
                                 st.rerun()
         
+        # Display sub-agent image analysis
+        if st.session_state.inspiration_image_analysis.get('analysis'):
+            st.markdown("---")
+            image_analysis_data = st.session_state.inspiration_image_analysis
+            image_sub_agent_name = image_analysis_data.get('sub_agent_name', 'Photocognition Systems Architect')
+            
+            st.markdown(f"### 📸 {image_sub_agent_name} Analysis")
+            st.markdown(f'<p style="color: #94a3b8;">Sub-agent report on visual brand elements ({image_analysis_data.get("images_analyzed", 0)} images analyzed)</p>', unsafe_allow_html=True)
+            
+            with st.expander("🖼️ View Full Image Analysis", expanded=True):
+                st.markdown(image_analysis_data['analysis'])
+            
+            col_clear_img_analysis, col_rerun_img = st.columns(2)
+            with col_clear_img_analysis:
+                if st.button("🗑️ Clear Image Analysis", key="clear_image_analysis"):
+                    st.session_state.inspiration_image_analysis = {}
+                    st.rerun()
+            with col_rerun_img:
+                if st.button("🔄 Re-analyze Images", key="rerun_image_analysis"):
+                    if st.session_state.inspiration_images and gemini_client:
+                        with st.spinner(f"📸 {image_sub_agent_name} re-analyzing..."):
+                            storage_client = st.session_state.get('storage_client')
+                            inspiration_source = ", ".join([s.get('brand_elements', {}).get('title', 'Unknown') for s in st.session_state.scraped_brand_data])
+                            
+                            new_image_analysis = analyze_brand_images_with_subagent(
+                                gemini_client,
+                                st.session_state.inspiration_images,
+                                inspiration_source,
+                                storage_client
+                            )
+                            
+                            if new_image_analysis.get('analysis'):
+                                st.session_state.inspiration_image_analysis = new_image_analysis
+                                st.success("Image analysis updated!")
+                                st.rerun()
+        
         st.markdown("---")
         
         col1, col2 = st.columns(2)
@@ -3209,6 +3457,8 @@ Most brand projects work great with manually uploaded assets!
                 st.session_state.inspiration_images = []
                 st.session_state.scraped_brand_data = []
                 st.session_state.chat_history = []
+                st.session_state.inspiration_text_analysis = {}
+                st.session_state.inspiration_image_analysis = {}
                 st.rerun()
     
     # TAB 2: Analyze Brand
@@ -3364,6 +3614,22 @@ The following messaging analysis was prepared by the {subagent_name} sub-agent w
 Please integrate these messaging insights into your brand analysis and guidelines recommendations. The sub-agent has identified key linguistic patterns, tone characteristics, and messaging strategies that should inform the brand voice and communication guidelines.
 """
                     
+                    # Include sub-agent image analysis if available
+                    image_subagent_report = ""
+                    if st.session_state.inspiration_image_analysis.get('analysis'):
+                        image_subagent_name = st.session_state.inspiration_image_analysis.get('sub_agent_name', 'Photocognition Systems Architect')
+                        image_subagent_analysis = st.session_state.inspiration_image_analysis.get('analysis', '')
+                        images_analyzed = st.session_state.inspiration_image_analysis.get('images_analyzed', 0)
+                        image_subagent_report = f"""
+
+**SUB-AGENT REPORT: {image_subagent_name}**
+The following visual analysis was prepared by the {image_subagent_name} sub-agent who analyzed {images_analyzed} brand images from inspiration websites:
+
+{image_subagent_analysis[:3000]}
+
+Please integrate these visual insights into your brand analysis and guidelines recommendations. The sub-agent has identified key visual patterns, color strategies, photography styles, and design elements that should inform the visual identity guidelines.
+"""
+                    
                     # Build comprehensive analysis prompt
                     depth_prompts = {
                         "Quick Analysis": "Provide a concise brand analysis with key insights.",
@@ -3384,6 +3650,7 @@ Analyze this brand and create a comprehensive brand profile:
 {f"**Visual Asset Analysis:**{visual_analysis}" if visual_analysis else ""}
 {inspiration_context}
 {subagent_report}
+{image_subagent_report}
 
 {depth_prompts[analysis_depth]}
 
