@@ -3028,29 +3028,33 @@ def render_sidebar(db_engine, agent):
         """, unsafe_allow_html=True)
         
         st.markdown("""
-        <div style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
-                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem;">Sub-Agents</span>
-                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 4px;">3 Active</span>
+        <style>
+            .sub-agents-box { background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)) !important; }
+            .sub-agents-box * { background: transparent !important; }
+        </style>
+        <div class="sub-agents-box" style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)) !important; border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; background: transparent !important;">
+                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem; background: transparent !important;">Sub-Agents</span>
+                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2) !important; padding: 2px 6px; border-radius: 4px;">3 Active</span>
             </div>
             
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                <div style="width: 6px; height: 6px; background: #22c55e; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">📝 Epistemic Signal Architect</div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: transparent !important;">
+                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
+                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">📝 Epistemic Signal Architect</div>
             </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px;">ID: 8 • Text & messaging analysis</div>
+            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px; background: transparent !important;">ID: 8 • Text & messaging analysis</div>
             
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                <div style="width: 6px; height: 6px; background: #22c55e; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">🖼️ Photocognition Systems Architect</div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; background: transparent !important;">
+                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
+                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">🖼️ Photocognition Systems Architect</div>
             </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px;">ID: 9 • Visual identity analysis</div>
+            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; margin-bottom: 8px; background: transparent !important;">ID: 9 • Visual identity analysis</div>
             
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                <div style="width: 6px; height: 6px; background: #22c55e; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">🎬 Aesthesis Epistemic Architect</div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; background: transparent !important;">
+                <div style="width: 6px; height: 6px; background: #22c55e !important; border-radius: 50%;"></div>
+                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500; background: transparent !important;">🎬 Aesthesis Epistemic Architect</div>
             </div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px;">ID: 10 • Video content analysis</div>
+            <div style="color: #94a3b8; font-size: 0.75rem; margin-left: 14px; background: transparent !important;">ID: 10 • Video content analysis</div>
         </div>
         """, unsafe_allow_html=True)
         
