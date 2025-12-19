@@ -3957,6 +3957,36 @@ Most brand projects work great with manually uploaded assets!
                             st.session_state.own_website_data = scraped
                             
                             brand_elements = scraped.get('brand_elements', {})
+                            
+                            # Auto-extract brand name from URL if not already set
+                            auto_brand_name = ""
+                            if not st.session_state.brand_profile.get('brand_name'):
+                                # Try to get from site title first
+                                if brand_elements.get('title'):
+                                    # Extract first meaningful word from title
+                                    title_words = brand_elements['title'].split()
+                                    if title_words:
+                                        auto_brand_name = title_words[0].replace(',', '').replace('|', '').strip()
+                                
+                                # Fallback to domain name
+                                if not auto_brand_name:
+                                    from urllib.parse import urlparse
+                                    parsed = urlparse(scrape_url)
+                                    domain = parsed.netloc.replace('www.', '')
+                                    auto_brand_name = domain.split('.')[0].capitalize()
+                                
+                                if auto_brand_name:
+                                    # Auto-save brand profile with extracted name
+                                    st.session_state.brand_profile = {
+                                        'brand_name': auto_brand_name,
+                                        'industry': st.session_state.brand_profile.get('industry', ''),
+                                        'website': website,
+                                        'description': brand_elements.get('description', ''),
+                                        'target_audience': st.session_state.brand_profile.get('target_audience', ''),
+                                        'website_colors': scraped.get('colors', [])[:10],
+                                        'website_data': scraped
+                                    }
+                            
                             if brand_elements.get('logo_url'):
                                 logo_data = download_inspiration_image(brand_elements['logo_url'])
                                 if logo_data:
@@ -3984,6 +4014,8 @@ Most brand projects work great with manually uploaded assets!
                             st.session_state.website_colors = scraped.get('colors', [])[:10]
                             
                             summary_parts = []
+                            if auto_brand_name:
+                                summary_parts.append(f"brand name '{auto_brand_name}'")
                             if extracted_count > 0:
                                 summary_parts.append(f"{extracted_count} images")
                             if st.session_state.website_colors:
@@ -3992,7 +4024,7 @@ Most brand projects work great with manually uploaded assets!
                                 summary_parts.append("brand description")
                             
                             if summary_parts:
-                                st.success(f"Extracted: {', '.join(summary_parts)} from your website!")
+                                st.success(f"Extracted: {', '.join(summary_parts)} from your website! You can now go to the Analyze tab.")
                             else:
                                 st.info("Website scraped but no extractable assets found.")
                             
