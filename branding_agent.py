@@ -3894,17 +3894,71 @@ def main():
                     
                     # Handle MD/TXT files - parse as guidelines content
                     if uploaded_filename.lower().endswith(('.md', '.txt')):
-                        # Extract brand name from filename
+                        # Extract brand name from filename as fallback
                         import os
+                        import re
                         base_name = os.path.splitext(uploaded_filename)[0]
                         for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines', '_Brand_Guidelines']:
                             base_name = base_name.replace(suffix, '')
-                        brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
+                        filename_brand = base_name.replace('_', ' ').replace('-', ' ').strip().title()
                         
-                        st.session_state.brand_profile = {
-                            'brand_name': brand_name if brand_name else 'Imported Brand',
+                        # Extract brand profile from content
+                        extracted_profile = {
+                            'brand_name': filename_brand if filename_brand else 'Imported Brand',
                             'industry': '', 'description': '', 'target_audience': '', 'website': ''
                         }
+                        
+                        # Parse content for brand profile fields
+                        content_lower = file_content.lower()
+                        lines = file_content.split('\n')
+                        
+                        for i, line in enumerate(lines):
+                            line_lower = line.lower().strip()
+                            # Extract brand name
+                            if 'brand name:' in line_lower or 'brand:' in line_lower:
+                                match = re.search(r'(?:brand name:|brand:)\s*(.+)', line, re.IGNORECASE)
+                                if match:
+                                    val = match.group(1).strip()
+                                    if val and not val.startswith('['):
+                                        extracted_profile['brand_name'] = val
+                            # Extract industry
+                            elif 'industry:' in line_lower:
+                                match = re.search(r'industry:\s*(.+)', line, re.IGNORECASE)
+                                if match:
+                                    val = match.group(1).strip()
+                                    if val and not val.startswith('['):
+                                        extracted_profile['industry'] = val
+                            # Extract description
+                            elif 'description:' in line_lower or 'about:' in line_lower or 'overview:' in line_lower:
+                                match = re.search(r'(?:description:|about:|overview:)\s*(.+)', line, re.IGNORECASE)
+                                if match:
+                                    val = match.group(1).strip()
+                                    if val and not val.startswith('['):
+                                        extracted_profile['description'] = val
+                            # Extract target audience
+                            elif 'target audience:' in line_lower or 'audience:' in line_lower:
+                                match = re.search(r'(?:target audience:|audience:)\s*(.+)', line, re.IGNORECASE)
+                                if match:
+                                    val = match.group(1).strip()
+                                    if val and not val.startswith('['):
+                                        extracted_profile['target_audience'] = val
+                            # Extract website
+                            elif 'website:' in line_lower or 'url:' in line_lower or 'digital presence:' in line_lower:
+                                match = re.search(r'(?:website:|url:|digital presence:)\s*(.+)', line, re.IGNORECASE)
+                                if match:
+                                    val = match.group(1).strip()
+                                    if val and not val.startswith('['):
+                                        extracted_profile['website'] = val
+                        
+                        # Also try to find brand name from title (# Brand Name)
+                        for line in lines[:10]:  # Check first 10 lines
+                            if line.strip().startswith('# ') and 'guidelines' not in line.lower() and 'brand' not in line.lower():
+                                potential_name = line.strip().lstrip('#').strip()
+                                if potential_name and len(potential_name) < 50:
+                                    extracted_profile['brand_name'] = potential_name
+                                    break
+                        
+                        st.session_state.brand_profile = extracted_profile
                         
                         # Parse markdown sections into guidelines with comprehensive keyword matching
                         imported_guidelines = {}
