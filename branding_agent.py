@@ -2348,16 +2348,26 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
     from pydantic import BaseModel
     
     class BrandGuidelines(BaseModel):
-        Brand_Colors: str
-        Typography: str
-        Tone_Voice: str
-        Visual_Style: str
-        Logo_Usage: str
-        Digital_Guidelines: str
-        Photography_Imagery: str
-        Brand_Applications: str
-        Messaging_Framework: str
-        Other_Guidelines: str
+        Identity_Wordmark: str
+        Identity_Submark: str
+        Identity_Clearspace_Size: str
+        Identity_Placement: str
+        Identity_Media_Icons: str
+        Identity_Incorrect_Usage: str
+        Color_Overview: str
+        Color_Primary_Palette: str
+        Color_Secondary_Palette: str
+        Color_Usage_Pairings: str
+        Typography_Primary: str
+        Typography_Secondary: str
+        Typography_Style_Alignment: str
+        Visual_Photography: str
+        Visual_Iconography: str
+        Visual_Motion: str
+        Applications_Digital: str
+        Applications_Social: str
+        Applications_Print: str
+        Messaging_Voice: str
     
     max_retries = 3
     
@@ -2374,7 +2384,7 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
 
 Please carefully follow these custom directions when creating the brand guidelines."""
 
-            prompt = f"""You are an elite brand strategist creating professional-grade brand guidelines. Based on the following brand information, create EXTREMELY DETAILED and COMPREHENSIVE brand guidelines.
+            prompt = f"""You are an elite brand strategist creating professional-grade brand guidelines like those from top agencies. Based on the following brand information, create EXTREMELY DETAILED and COMPREHENSIVE brand guidelines following this exact structure.
 
 **Brand Information:**
 - Brand Name: {brand_info.get('brand_name', 'N/A')}
@@ -2383,107 +2393,202 @@ Please carefully follow these custom directions when creating the brand guidelin
 - Brand Personality: {brand_info.get('brand_personality', 'N/A')}
 - Additional Context: {brand_info.get('additional_context', 'N/A')}{custom_directions_section}
 
-Create DETAILED, ACTIONABLE brand guidelines for each category. Each section should be thorough with specific examples, measurements, and use cases. DO NOT be brief - provide comprehensive guidance that a designer or marketer could immediately implement.
+Create DETAILED, ACTIONABLE brand guidelines for each section. Each section should be thorough with specific examples, measurements, and use cases. Format each section with clear markdown subheadings.
 
-**1. Brand_Colors** (DETAILED - include ALL of the following):
-- Primary Colors: List 2-3 primary colors with exact HEX codes, RGB values, and CMYK for print
-- Secondary Colors: List 2-3 accent colors with all color codes
-- Neutral Colors: Backgrounds, text colors with codes
-- Color Ratios: Percentage breakdown (e.g., "60% primary, 30% secondary, 10% accent")
-- Color Pairings: Which colors work together, which to avoid
-- Accessibility: Contrast ratios for text, WCAG compliance notes
-- Gradient Specifications: If applicable, gradient directions and color stops
-- Color Psychology: Why these colors work for this brand
+---
 
-**2. Typography** (DETAILED - include ALL of the following):
-- Primary Typeface: Font name, weights to use (e.g., Light, Regular, Bold), licensing info
-- Secondary Typeface: Alternative font for specific uses
-- Heading Hierarchy: H1-H6 sizes in pixels/points, line heights, letter spacing
-- Body Text: Size, line height (e.g., 1.5x), paragraph spacing
-- Special Text: Captions, quotes, CTAs - sizes and styles
-- Font Pairing Rules: Which fonts combine, when to use each
-- Web Font Stack: Fallback fonts for digital
-- Minimum Sizes: For legibility across media
+## SECTION 01: THE IDENTITY
 
-**3. Tone_Voice** (DETAILED - include ALL of the following):
-- Brand Voice Attributes: 4-5 key characteristics (e.g., "Confident but not arrogant")
-- Voice DO's and DON'Ts: Specific examples of each
-- Writing Style: Sentence length, vocabulary level, punctuation preferences
-- Emotional Tone: The feeling communications should evoke
-- Personality Spectrum: Where the brand falls (formal ↔ casual, serious ↔ playful)
-- Sample Phrases: 5-10 example sentences/phrases that embody the voice
-- Channel Variations: How tone shifts for social media vs formal communications
-- Words to Use/Avoid: Specific vocabulary preferences
+**Identity_Wordmark** - The primary wordmark/logo:
+- Description of the primary wordmark design and what it represents
+- When and where to use the primary wordmark (print, digital, large format)
+- Reversed/inverted wordmark version for dark backgrounds
+- Wordmark colorways (which colors the wordmark can appear in - typically black, white, and brand colors)
+- Rationale for wordmark design choices
 
-**4. Visual_Style** (DETAILED - include ALL of the following):
-- Design Philosophy: Core aesthetic principles (e.g., "Clean minimalism with bold accents")
-- Layout Principles: Grid systems, white space rules, alignment preferences
-- Shape Language: Geometric vs organic, rounded corners radius specifications
-- Icon Style: Line weight, fill style, complexity level
-- Pattern Usage: Any patterns, textures, or graphic elements
-- Motion/Animation: If applicable, easing curves, duration guidelines
-- Visual Hierarchy: How to prioritize elements visually
-- Brand Graphic Elements: Unique visual devices or motifs
+**Identity_Submark** - Secondary/alternate mark:
+- Description of the submark/icon (simplified version of logo for small spaces)
+- When to use submark vs full wordmark (social avatars, favicons, small applications)
+- Submark colorways (which colors the submark can appear in)
+- Relationship between wordmark and submark
 
-**5. Logo_Usage** (DETAILED - include ALL of the following):
-- Primary Logo: Description and when to use
-- Logo Variations: Horizontal, stacked, icon-only versions
-- Clear Space: Minimum padding around logo (in logo-height units)
-- Minimum Size: Smallest legible size in pixels and inches
-- Color Versions: Full color, single color, reversed (on dark), grayscale
-- Background Rules: Which backgrounds are acceptable
-- Logo DON'Ts: Specific prohibited modifications (stretching, rotating, etc.)
-- Co-branding: Rules for logo placement with partners
+**Identity_Clearspace_Size** - Spacing and sizing rules:
+- CLEARSPACE: Define minimum clear space around logo (use "x" height of a letter as measurement unit, e.g., "1x on all sides where x = height of the 'v'")
+- Include visual description of clearspace zone
+- MINIMUM SIZE - Digital: Specify minimum width in pixels at 72 DPI (e.g., "72px wide for wordmark, 16px for submark")
+- MINIMUM SIZE - Print: Specify minimum width in inches (e.g., "0.75 inch wide for wordmark, 0.5 inch for submark")
+- Why these minimums matter for legibility
 
-**6. Digital_Guidelines** (DETAILED - include ALL of the following):
-- Website Standards: Header/footer specs, navigation style, button styles
-- UI Component Styles: Input fields, cards, modals specifications
-- Responsive Breakpoints: Mobile, tablet, desktop specifications
-- Interactive States: Hover, active, focus, disabled states
-- Loading States: Spinner/skeleton styles
-- Social Media: Profile image specs, post templates, hashtag guidelines
-- Email Design: Header, footer, CTA button specifications
-- Dark Mode: Adaptations if applicable
+**Identity_Placement** - Logo placement guidelines:
+- Four recommended placement positions (top-left, top-right, bottom-left, bottom-right)
+- When to use each position based on content and layout
+- Alignment rules (align to grid, margins, content edges)
+- Placement hierarchy when multiple brand elements appear
 
-**7. Photography_Imagery** (DETAILED - include ALL of the following):
-- Photography Style: Candid vs staged, lighting preferences, mood
-- Subject Matter: Types of imagery that fit the brand
-- Color Treatment: Filters, saturation levels, color grading
-- Composition Rules: Framing, perspective preferences
-- Image DON'Ts: Types of imagery to avoid
-- Illustration Style: If applicable, style characteristics
-- Stock Photo Guidelines: What to look for when selecting
-- Image Aspect Ratios: Standard sizes for different uses
+**Identity_Media_Icons** - Digital identity assets:
+- SOCIAL ICON: Specifications for social media profile pictures (size, background, padding)
+- FAVICON: Specifications for website favicon (16x16, 32x32, ICO format notes)
+- APP ICON: If applicable, app icon specifications (1024x1024 master, corner radius)
+- Avatar usage across platforms (LinkedIn, Twitter/X, Instagram, etc.)
 
-**8. Brand_Applications** (DETAILED - include ALL of the following):
-- Business Cards: Layout specifications, paper stock recommendations
-- Letterhead/Stationery: Margins, header/footer placement
-- Presentation Templates: Slide layouts, chart styles
-- Signage: Indoor/outdoor specifications
-- Packaging: If applicable, label placement, unboxing experience
-- Merchandise: Apparel printing, promotional items guidelines
-- Vehicle Graphics: If applicable, placement rules
-- Environmental/Retail: Store/office branding guidelines
+**Identity_Incorrect_Usage** - Logo don'ts (list at least 9 specific violations):
+- Do not distort or stretch the logo
+- Do not rotate the logo
+- Do not add drop shadows, glows, or effects
+- Do not outline the logo
+- Do not alter letterforms or elements
+- Do not change logo colors outside approved palette
+- Do not place on low-contrast backgrounds
+- Do not add elements to or pair incorrectly with other marks
+- Do not use old/outdated versions
+- Include brief explanation for each rule
 
-**9. Messaging_Framework** (DETAILED - include ALL of the following):
-- Brand Tagline: Primary slogan with usage guidelines
-- Value Proposition: Core message in 1-2 sentences
-- Elevator Pitch: 30-second brand description
-- Mission Statement: Purpose-driven declaration
-- Brand Story: 2-3 paragraph narrative
-- Key Messages: 3-5 core talking points
-- Audience-Specific Messaging: Variations for different segments
-- Proof Points: Statistics, testimonials, credentials to cite
+---
 
-**10. Other_Guidelines** (DETAILED - include ALL of the following):
-- Brand Architecture: Sub-brands, product lines hierarchy
-- Partnership Guidelines: Co-marketing, sponsorship rules
-- Crisis Communication: Tone and approach during issues
-- Accessibility Standards: WCAG level, inclusive design practices
-- Legal Requirements: Trademark usage, copyright notices
-- Brand Governance: Who approves brand usage, review process
-- Version Control: How guidelines are updated
-- Contact Information: Brand team contacts for questions"""
+## SECTION 02: COLOR
+
+**Color_Overview** - Color philosophy:
+- Overall color palette description and mood it creates
+- How many colors in the system (e.g., "13 hues that can be combined in multiple ways")
+- Foundation colors vs accent colors
+- Color psychology and why these colors work for this brand
+
+**Color_Primary_Palette** - Core brand colors (3-5 colors):
+For EACH primary color provide:
+- Color name (e.g., "Brand Blue", "Midnight", "Ivory")
+- HEX code (e.g., #1A2B3C)
+- RGB values (e.g., R: 26, G: 43, B: 60)
+- CMYK values for print (e.g., C: 85, M: 65, Y: 35, K: 15)
+- Pantone equivalent if applicable
+- Primary use case for this color
+
+**Color_Secondary_Palette** - Supporting colors (4-6 colors):
+For EACH secondary color provide:
+- Color name
+- HEX, RGB, CMYK values
+- When to use (accents, highlights, CTAs, illustrations)
+- Product/category palette if applicable (e.g., different colors for different product lines)
+
+**Color_Usage_Pairings** - How to combine colors:
+- Color ratios/hierarchy (e.g., "60% primary, 30% secondary, 10% accent")
+- Approved color pairings with examples (which colors work together)
+- Forbidden color combinations (which to never pair)
+- Text color requirements (what color text on what backgrounds)
+- Accessibility notes (WCAG AA/AAA contrast ratios)
+- Background usage rules
+- Gradient specifications if applicable (direction, color stops)
+
+---
+
+## SECTION 03: TYPOGRAPHY
+
+**Typography_Primary** - Main typeface:
+- Font family name (e.g., "Inter", "Helvetica Neue", "Custom Brand Sans")
+- Available weights (Light, Regular, Medium, Semi-Bold, Bold, Black)
+- Licensing information (Google Fonts, Adobe Fonts, custom license)
+- Primary use cases (headlines, body, UI elements)
+- Character/personality of the typeface
+- Fallback/web-safe alternatives (e.g., "Arial, sans-serif")
+
+**Typography_Secondary** - Supporting typeface:
+- Font family name
+- Available weights
+- When to use secondary vs primary (accents, quotes, special callouts)
+- Pairing rules with primary typeface
+- Licensing information
+
+**Typography_Style_Alignment** - Type specifications:
+HEADING STYLES:
+- H1: Size (px/pt), weight, line-height, letter-spacing, color
+- H2: Size, weight, line-height, letter-spacing, color
+- H3: Size, weight, line-height, letter-spacing, color
+- H4-H6: Sizes and specifications
+
+BODY STYLES:
+- Body Large: Size, weight, line-height (e.g., "18px, Regular, 1.6 line-height")
+- Body Regular: Size, weight, line-height
+- Body Small/Caption: Size, weight, line-height
+- Paragraph spacing
+
+ALIGNMENT RULES:
+- Default alignment (left-aligned, centered for headlines, etc.)
+- When to use each alignment type
+- Maximum line length/characters per line (e.g., "65-75 characters for optimal readability")
+- Hyphenation rules
+
+---
+
+## SECTION 04: VISUAL ELEMENTS
+
+**Visual_Photography** - Photography art direction:
+- Photography style (candid vs staged, documentary vs editorial)
+- Lighting approach (natural, bright, moody, studio)
+- Color treatment/grading (warm, cool, desaturated, vibrant)
+- Subject matter guidelines (people, products, environments, abstract)
+- Composition preferences (rule of thirds, centered, asymmetric)
+- Human representation guidelines (diversity, authenticity, emotion)
+- Photo DON'Ts (stock photo clichés to avoid, styles that don't fit)
+- Image resolution and format requirements
+
+**Visual_Iconography** - Icon system:
+- Icon style (line, filled, duotone, outlined)
+- Stroke weight (e.g., "2px consistent stroke")
+- Corner radius (e.g., "2px rounded corners")
+- Grid/sizing system (e.g., "24x24px base grid with 2px padding")
+- Color usage in icons
+- Icon set categories needed (navigation, actions, social, status)
+- Custom icon creation guidelines
+
+**Visual_Motion** - Animation and motion design:
+- Motion principles (ease-in-out, spring, linear)
+- Transition duration standards (e.g., "200ms for micro-interactions, 400ms for page transitions")
+- Logo animation specifications
+- UI animation patterns (hover states, loading, scrolling)
+- Video intro/outro standards
+- Motion DON'Ts (no excessive bouncing, no jarring transitions)
+
+---
+
+## SECTION 05: APPLICATIONS
+
+**Applications_Digital** - Website and digital:
+- Homepage layout principles and key elements
+- Navigation style and behavior
+- Button styles (primary, secondary, ghost, sizes)
+- Form field styling
+- Card/container styling
+- Footer layout
+- Responsive breakpoints (mobile: 375px, tablet: 768px, desktop: 1200px)
+- Dark mode considerations if applicable
+
+**Applications_Social** - Social media:
+- Profile picture specifications per platform
+- Cover/banner image dimensions and layout
+- Twitter/X banner: dimensions, safe zones, content placement
+- LinkedIn banner: dimensions and guidelines
+- Instagram grid aesthetic and post templates
+- Post templates for quotes, announcements, promotions
+- Story/Reels templates
+- Hashtag strategy and branded hashtags
+
+**Applications_Print** - Print and physical:
+- Business card layout (front/back, information hierarchy)
+- Letterhead/stationery (margins, logo placement, footer info)
+- Presentation/pitch deck templates (slide layouts, chart styles)
+- Signage (indoor/outdoor, materials, sizing)
+- Out-of-home advertising (billboards, transit, posters)
+- Packaging guidelines if applicable
+- Merchandise/swag guidelines
+
+**Messaging_Voice** - Tone and messaging:
+- Brand voice attributes (4-5 key characteristics with explanations)
+- Voice DO's and DON'Ts with specific examples
+- Tagline/slogan and usage rules
+- Elevator pitch (30-second brand description)
+- Key messages (3-5 core talking points)
+- Sample copy in brand voice (headlines, social posts, email subject lines)
+- Words to use / words to avoid
+- Channel-specific tone variations (formal communications vs social media)"""
 
             selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
             response = gemini_client.models.generate_content(
@@ -2503,16 +2608,32 @@ Create DETAILED, ACTIONABLE brand guidelines for each category. Each section sho
             
             raw_guidelines = json.loads(response.text)
             guidelines = {
-                'Brand Colors': raw_guidelines.get('Brand_Colors', ''),
-                'Typography': raw_guidelines.get('Typography', ''),
-                'Tone & Voice': raw_guidelines.get('Tone_Voice', ''),
-                'Visual Style': raw_guidelines.get('Visual_Style', ''),
-                'Logo Usage': raw_guidelines.get('Logo_Usage', ''),
-                'Digital Guidelines': raw_guidelines.get('Digital_Guidelines', ''),
-                'Photography & Imagery': raw_guidelines.get('Photography_Imagery', ''),
-                'Brand Applications': raw_guidelines.get('Brand_Applications', ''),
-                'Messaging Framework': raw_guidelines.get('Messaging_Framework', ''),
-                'Other Guidelines': raw_guidelines.get('Other_Guidelines', '')
+                # Section 01: Identity
+                '01. Wordmark': raw_guidelines.get('Identity_Wordmark', ''),
+                '02. Submark': raw_guidelines.get('Identity_Submark', ''),
+                '03. Clearspace & Size': raw_guidelines.get('Identity_Clearspace_Size', ''),
+                '04. Placement': raw_guidelines.get('Identity_Placement', ''),
+                '05. Media Icons': raw_guidelines.get('Identity_Media_Icons', ''),
+                '06. Incorrect Usage': raw_guidelines.get('Identity_Incorrect_Usage', ''),
+                # Section 02: Color
+                '07. Color Overview': raw_guidelines.get('Color_Overview', ''),
+                '08. Primary Palette': raw_guidelines.get('Color_Primary_Palette', ''),
+                '09. Secondary Palette': raw_guidelines.get('Color_Secondary_Palette', ''),
+                '10. Color Usage & Pairings': raw_guidelines.get('Color_Usage_Pairings', ''),
+                # Section 03: Typography
+                '11. Primary Typeface': raw_guidelines.get('Typography_Primary', ''),
+                '12. Secondary Typeface': raw_guidelines.get('Typography_Secondary', ''),
+                '13. Type Style & Alignment': raw_guidelines.get('Typography_Style_Alignment', ''),
+                # Section 04: Visual Elements
+                '14. Photography': raw_guidelines.get('Visual_Photography', ''),
+                '15. Iconography': raw_guidelines.get('Visual_Iconography', ''),
+                '16. Motion': raw_guidelines.get('Visual_Motion', ''),
+                # Section 05: Applications
+                '17. Digital Applications': raw_guidelines.get('Applications_Digital', ''),
+                '18. Social Media': raw_guidelines.get('Applications_Social', ''),
+                '19. Print Applications': raw_guidelines.get('Applications_Print', ''),
+                # Messaging
+                '20. Voice & Messaging': raw_guidelines.get('Messaging_Voice', '')
             }
             return guidelines
         except json.JSONDecodeError as e:
@@ -2535,17 +2656,17 @@ Create DETAILED, ACTIONABLE brand guidelines for each category. Each section sho
 def enhance_guidelines_with_subagents(gemini_client, guidelines: Dict[str, str], brand_info: Dict[str, Any], storage_client=None) -> Dict[str, str]:
     """
     Have each sub-agent expand their specialty areas in the guidelines.
-    - Text Agent (Epistemic Signal Architect): Expands Tone & Voice, Messaging Framework
-    - Image Agent (Photocognition Systems Architect): Expands Brand Colors, Visual Style, Photography & Imagery
-    - Video Agent (Aesthesis Epistemic Architect): Adds Video/Motion Guidelines
+    - Text Agent (Epistemic Signal Architect): Expands Voice & Messaging
+    - Image Agent (Photocognition Systems Architect): Expands Identity, Color, Photography, Iconography
+    - Video Agent (Aesthesis Epistemic Architect): Expands Motion and adds video guidelines
     """
     enhanced = guidelines.copy()
     brand_name = brand_info.get('brand_name', 'the brand')
     
-    # Define which sub-agent expands which sections
+    # Define which sub-agent expands which sections (using new numbered section names)
     sub_agent_assignments = {
         'text': {
-            'sections': ['Tone & Voice', 'Messaging Framework'],
+            'sections': ['20. Voice & Messaging'],
             'query_template': """As the Epistemic Signal Architect, EXPAND and ENRICH the following brand guidelines section with your specialized expertise in linguistic patterns, brand voice, and messaging strategy.
 
 BRAND: {brand_name}
@@ -2554,20 +2675,40 @@ SECTION: {section_name}
 CURRENT GUIDELINES:
 {current_content}
 
-EXPANSION REQUIREMENTS:
-- Add MORE specific examples of brand voice in action (10+ sample phrases/sentences)
-- Include detailed word choice guidelines (words to embrace, words to avoid with reasons)
-- Add channel-specific voice variations (social media, email, website, ads, customer service)
-- Include emotional triggers and psychological messaging techniques
-- Add headline/tagline formulas with examples
-- Include writing templates for common communications
-- Add grammar and punctuation style preferences
-- Include localization/internationalization considerations
+EXPANSION REQUIREMENTS - Add ALL of the following:
 
-Provide the ENHANCED version that builds on and significantly expands the existing content. Format with clear subheadings using markdown."""
+**Extended Voice Examples:**
+- 15-20 sample phrases/sentences that embody the brand voice
+- Before/After examples showing wrong vs right brand voice
+- Headlines in brand voice (5+ examples)
+- Social media captions in brand voice (5+ examples)
+- Email subject lines in brand voice (5+ examples)
+
+**Detailed Word Guidelines:**
+- 20+ words/phrases TO USE (with explanations why)
+- 20+ words/phrases TO AVOID (with explanations why)
+- Industry jargon decisions (which to use, which to explain)
+- Competitor terminology to avoid
+
+**Channel-Specific Voice:**
+- Website copy tone (headers, body, CTAs)
+- Email tone (transactional, marketing, support)
+- Social media tone per platform (Twitter/X, LinkedIn, Instagram, TikTok)
+- Customer service/support tone
+- Sales/pitch deck tone
+- Press release/formal communications tone
+
+**Messaging Frameworks:**
+- Value proposition statement (multiple lengths: 1 sentence, 2 sentences, paragraph)
+- Elevator pitches (15 sec, 30 sec, 60 sec versions)
+- Boilerplate company description
+- Key message pillars with supporting points
+- FAQ response templates
+
+Provide the ENHANCED version. Format with clear markdown subheadings."""
         },
         'image': {
-            'sections': ['Brand Colors', 'Visual Style', 'Photography & Imagery', 'Logo Usage'],
+            'sections': ['01. Wordmark', '02. Submark', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette', '09. Secondary Palette', '10. Color Usage & Pairings', '14. Photography', '15. Iconography'],
             'query_template': """As the Photocognition Systems Architect, EXPAND and ENRICH the following brand guidelines section with your specialized expertise in visual identity, color psychology, and design systems.
 
 BRAND: {brand_name}
@@ -2576,58 +2717,93 @@ SECTION: {section_name}
 CURRENT GUIDELINES:
 {current_content}
 
-EXPANSION REQUIREMENTS:
-- Add detailed color application examples for different contexts (web, print, merchandise, signage)
-- Include extended color palette with tints, shades, and screen/print variations
-- Add visual design system components (spacing scale, border radius, shadow styles)
-- Include mood board descriptions and visual reference points
-- Add detailed accessibility guidelines for visual elements
-- Include animation/micro-interaction specifications if applicable
-- Add iconography style guide with examples
-- Include photography direction with lighting, composition, and subject guidelines
-- Add file format and resolution requirements for different media
+EXPANSION REQUIREMENTS - Add context-specific details:
 
-Provide the ENHANCED version that builds on and significantly expands the existing content. Format with clear subheadings using markdown."""
+For IDENTITY sections (Wordmark, Submark, Incorrect Usage):
+- Add more visual description of logo elements and symbolism
+- Include additional incorrect usage examples (aim for 12+ don'ts)
+- Add partner/co-branding logo rules
+- Include logo file naming conventions
+- Add version control and archive guidance
+
+For COLOR sections:
+- Add color tints and shades (10%, 25%, 50%, 75% variations)
+- Include gradient specifications with exact color stops
+- Add data visualization color palette (charts, graphs)
+- Include status colors (success, warning, error, info)
+- Add dark mode color adaptations
+- Include color contrast ratios for accessibility (WCAG AA/AAA)
+- Add print vs digital color notes
+
+For PHOTOGRAPHY section:
+- Add detailed lighting specifications (key light, fill, temperature)
+- Include camera settings recommendations (aperture, ISO style)
+- Add post-processing/editing guidelines (contrast, saturation, warmth)
+- Include model direction guidelines (expressions, poses, interactions)
+- Add product photography specifications
+- Include lifestyle vs studio shot guidelines
+- Add aspect ratios for different platforms
+
+For ICONOGRAPHY section:
+- Add detailed grid specifications with measurements
+- Include optical adjustments for different shapes
+- Add icon animation guidelines if applicable
+- Include touch target sizes for digital
+- Add icon export specifications (sizes, formats)
+
+Provide the ENHANCED version. Format with clear markdown subheadings."""
         },
         'video': {
-            'sections': ['Digital Guidelines'],
-            'query_template': """As the Aesthesis Epistemic Architect, EXPAND the Digital Guidelines section with comprehensive video and motion content guidelines.
+            'sections': ['16. Motion', '17. Digital Applications'],
+            'query_template': """As the Aesthesis Epistemic Architect, EXPAND the following section with comprehensive video and motion content guidelines.
 
 BRAND: {brand_name}
+SECTION: {section_name}
 
-CURRENT DIGITAL GUIDELINES:
+CURRENT GUIDELINES:
 {current_content}
 
-ADD A COMPLETE VIDEO & MOTION SECTION including:
+ADD COMPREHENSIVE VIDEO & MOTION SPECIFICATIONS:
 
 **Video Content Strategy:**
-- Video content pillars and themes for the brand
-- Platform-specific video formats (YouTube, TikTok, Instagram Reels, LinkedIn, website)
-- Video length guidelines per platform and purpose
-- Content calendar recommendations
+- Video content pillars and themes aligned with brand
+- Platform-specific formats with dimensions:
+  - YouTube: 16:9, recommended lengths, thumbnail specs
+  - TikTok/Reels: 9:16, 15-60 sec optimal lengths
+  - LinkedIn: 1:1 or 16:9, professional tone
+  - Website hero/background videos: specs and behavior
+- Content calendar framework
 
 **Video Production Standards:**
-- Cinematography style (handheld vs stabilized, shot types, camera movements)
-- Lighting approach (natural, studio, mood lighting)
-- Color grading/LUT specifications that match brand colors
-- Audio/music style and licensing guidelines
-- On-screen text/caption styling
-- Intro/outro templates and brand bumpers
+- Cinematography: Shot types (wide, medium, close-up ratios)
+- Camera movement: Stabilization, dolly, crane, handheld when appropriate
+- Lighting setup: 3-point, natural, brand-aligned color temperature
+- Color grading: LUT specifications matching brand palette
+- Audio: Music genre/mood, VO style, sound design approach
+- On-screen graphics: Lower thirds, titles, captions styling
 
-**Motion Design:**
-- Logo animation specifications
-- Transition styles and timing
-- Text animation preferences
-- Easing curves and duration standards
-- Loading animations and micro-interactions
+**Motion Design Specifications:**
+- Logo animation: Duration (2-3 sec), style, sound design
+- Transition library: Cuts, dissolves, wipes, custom transitions
+- Text animation: Entry/exit, timing, easing curves
+- UI animations: Hover (200ms), loading (400ms), page transitions
+- Easing specifications: ease-out for exits, ease-in-out for transforms
+- Scroll-triggered animations: Parallax, reveal, stagger
 
-**Video Editing:**
-- Pacing and rhythm guidelines
-- Cut style preferences (hard cuts, transitions, etc.)
-- B-roll usage and sourcing
-- Lower thirds and graphics templates
+**Video Editing Guidelines:**
+- Pacing: Cuts per minute by content type
+- Music sync: Beat-matched editing when appropriate
+- B-roll ratio: Primary footage vs supporting footage
+- Lower thirds template with timing
+- End card/CTA specifications
+- Caption/subtitle styling
 
-Provide a comprehensive expansion that adds video/motion guidelines to the digital section. Format with clear subheadings using markdown."""
+**Video File Specifications:**
+- Master file: Codec, bitrate, color space
+- Web delivery: MP4, H.264, bitrate recommendations
+- Social optimized: Platform-specific export settings
+
+Provide comprehensive expansion. Format with clear markdown subheadings."""
         }
     }
     
