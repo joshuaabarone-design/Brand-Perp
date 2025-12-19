@@ -4182,6 +4182,11 @@ def main():
                         st.session_state.guidelines_imported = True
                         st.session_state.brand_analysis = f"Guidelines imported from {uploaded_filename} with {filled_sections} sections populated."
                         
+                        # Clear form widget keys so they pick up new values
+                        for key in ['setup_brand_name', 'setup_industry', 'setup_website', 'setup_description', 'setup_target_audience']:
+                            if key in st.session_state:
+                                del st.session_state[key]
+                        
                         st.success(f"✅ Loaded {filled_sections} guideline sections from {st.session_state.brand_profile.get('brand_name', 'Brand')}! Go to Guidelines tab to view/edit.")
                         st.rerun()
                     else:
@@ -4200,6 +4205,11 @@ def main():
                             widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
                             if widget_key in st.session_state:
                                 del st.session_state[widget_key]
+                        
+                        # Clear form widget keys so they pick up new values
+                        for key in ['setup_brand_name', 'setup_industry', 'setup_website', 'setup_description', 'setup_target_audience']:
+                            if key in st.session_state:
+                                del st.session_state[key]
                         
                         if 'profile' in brand_data:
                             st.session_state.brand_profile = brand_data['profile']
