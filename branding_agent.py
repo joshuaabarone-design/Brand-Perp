@@ -4105,6 +4105,48 @@ def main():
                         if 'colors' in brand_data:
                             st.session_state.website_colors = brand_data['colors']
                         
+                        # Backfill all app state for full functionality
+                        # Load inspiration images
+                        if 'inspiration_images' in brand_data:
+                            st.session_state.inspiration_images = brand_data['inspiration_images']
+                        else:
+                            st.session_state.inspiration_images = []
+                        
+                        # Load inspiration text
+                        if 'inspiration_text' in brand_data:
+                            st.session_state.inspiration_text = brand_data['inspiration_text']
+                        else:
+                            st.session_state.inspiration_text = []
+                        
+                        # Load inspiration videos
+                        if 'inspiration_videos' in brand_data:
+                            st.session_state.inspiration_videos = brand_data['inspiration_videos']
+                        else:
+                            st.session_state.inspiration_videos = []
+                        
+                        # Load scraped brand data
+                        if 'scraped_brand_data' in brand_data:
+                            st.session_state.scraped_brand_data = brand_data['scraped_brand_data']
+                        else:
+                            st.session_state.scraped_brand_data = {}
+                        
+                        # Load sub-agent analysis reports (reset to empty if not present)
+                        st.session_state.text_analysis_report = brand_data.get('text_analysis_report', '')
+                        st.session_state.image_analysis_report = brand_data.get('image_analysis_report', '')
+                        st.session_state.video_analysis_report = brand_data.get('video_analysis_report', '')
+                        
+                        # Load evolution chat history
+                        if 'evolution_messages' in brand_data:
+                            st.session_state.evolution_messages = brand_data['evolution_messages']
+                        else:
+                            st.session_state.evolution_messages = []
+                        
+                        # Ensure uploaded_brand_images is initialized
+                        if 'uploaded_brand_images' in brand_data:
+                            st.session_state.uploaded_brand_images = brand_data['uploaded_brand_images']
+                        else:
+                            st.session_state.uploaded_brand_images = []
+                        
                         st.success(f"✅ Loaded brand project: {brand_data.get('profile', {}).get('brand_name', 'Unknown')}")
                         st.rerun()
                     except Exception as e:
@@ -4113,11 +4155,21 @@ def main():
             with save_col:
                 st.markdown("**Save Current Brand**")
                 if st.session_state.brand_profile.get('brand_name'):
+                    # Include all app state for complete restore
                     brand_export = {
                         'profile': st.session_state.brand_profile,
                         'guidelines': st.session_state.brand_guidelines,
                         'analysis': st.session_state.get('brand_analysis', ''),
                         'colors': st.session_state.get('website_colors', []),
+                        'inspiration_images': st.session_state.get('inspiration_images', []),
+                        'inspiration_text': st.session_state.get('inspiration_text', []),
+                        'inspiration_videos': st.session_state.get('inspiration_videos', []),
+                        'scraped_brand_data': st.session_state.get('scraped_brand_data', {}),
+                        'text_analysis_report': st.session_state.get('text_analysis_report', ''),
+                        'image_analysis_report': st.session_state.get('image_analysis_report', ''),
+                        'video_analysis_report': st.session_state.get('video_analysis_report', ''),
+                        'evolution_messages': st.session_state.get('evolution_messages', []),
+                        'uploaded_brand_images': st.session_state.get('uploaded_brand_images', []),
                         'exported_at': datetime.now().isoformat()
                     }
                     
@@ -4131,7 +4183,7 @@ def main():
                         mime="application/json",
                         use_container_width=True
                     )
-                    st.caption("Downloads your brand profile, guidelines, and analysis as a JSON file")
+                    st.caption("Saves complete brand state including all analysis and inspiration data")
                 else:
                     st.info("Enter a brand name below to enable saving")
         
