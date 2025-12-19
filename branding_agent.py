@@ -880,13 +880,19 @@ def query_sub_agent(gemini_client, role: str, query: str, context: Dict[str, Any
     if context:
         if role == 'text' and 'scraped_text' in context:
             text_data = context['scraped_text']
-            context_str = f"""
+            # Handle both dict and list formats
+            if isinstance(text_data, dict):
+                context_str = f"""
 SCRAPED TEXT DATA:
 Headlines: {', '.join(text_data.get('headlines', [])[:5])}
 Taglines: {', '.join(text_data.get('taglines', [])[:5])}
 Key Messaging: {', '.join(text_data.get('key_messaging', [])[:5])}
 CTAs: {', '.join(text_data.get('calls_to_action', [])[:5])}
 """
+            elif isinstance(text_data, list):
+                context_str = f"\nSCRAPED TEXT DATA:\n{chr(10).join(str(item) for item in text_data[:10])}"
+            else:
+                context_str = f"\nSCRAPED TEXT DATA:\n{str(text_data)[:1000]}"
         elif role == 'image' and 'images' in context:
             images = context['images']
             context_str = f"\nIMAGE DATA: {len(images)} images available for analysis"
