@@ -4,6 +4,18 @@
 This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (user-selectable models including gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash, etc.) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
 ## Recent Changes (Dec 19, 2025)
+**AI Generation Directives - Enhanced Template for Image/Video AI**:
+- Expanded 20-section template with structured AI-ready fields for image/video generation
+- Each key section now includes generation directives:
+  - **Identity/Wordmark**: MOOD_KEYWORDS, VISUAL_DNA, IMAGE_PROMPT_BASE, NEGATIVE_PROMPTS
+  - **Color Overview**: COLOR_MOOD, LIGHTING_CONDITIONS, COLOR_HARMONY_RULES
+  - **Photography**: STYLE_REFERENCE, SHOT_TYPES, LIGHTING_SETUP, ATMOSPHERE_KEYWORDS, TEXTURE_PREFERENCES, IMAGE_PROMPT_TEMPLATE, NEGATIVE_PROMPTS
+  - **Motion**: MOTION_STYLE, CAMERA_MOVEMENT, PACING_TEMPO, TRANSITION_STYLES, DURATION_GUIDELINES, VIDEO_PROMPT_TEMPLATE, NEGATIVE_PROMPTS
+  - **Social Media**: PLATFORM_STYLES, POST_IMAGE_PROMPTS, STORY_VIDEO_PROMPTS, CAROUSEL_STRUCTURE, TEXT_OVERLAY_RULES
+- Sub-agents (image/video) now explicitly generate AI generation directives in their enhancements
+- Improved MD/TXT file upload with comprehensive keyword matching for section distribution
+- Brand profile extraction from markdown content (name, industry, description, audience, website)
+
 **App Streamlining - Simplified Navigation**:
 - Consolidated from 5 tabs to 3 clean tabs:
   1. **Brand** → Setup + Analyze combined (enter info, upload assets, run analysis)
