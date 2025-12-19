@@ -3906,47 +3906,90 @@ def main():
                             'industry': '', 'description': '', 'target_audience': '', 'website': ''
                         }
                         
-                        # Parse markdown sections into guidelines
+                        # Parse markdown sections into guidelines with comprehensive keyword matching
                         imported_guidelines = {}
                         current_section = None
                         current_content = []
                         
+                        # Comprehensive keyword to section mapping (case-insensitive)
+                        def match_section(header_lower):
+                            # Exact number matches first
+                            if '01' in header_lower or 'wordmark' in header_lower:
+                                return '01. Wordmark'
+                            if '02' in header_lower or 'submark' in header_lower:
+                                return '02. Submark'
+                            if '03' in header_lower or 'clearspace' in header_lower or 'clear space' in header_lower or 'minimum size' in header_lower:
+                                return '03. Clearspace & Size'
+                            if '04' in header_lower or ('placement' in header_lower and 'color' not in header_lower):
+                                return '04. Placement'
+                            if '05' in header_lower or 'media icon' in header_lower or 'favicon' in header_lower or 'app icon' in header_lower:
+                                return '05. Media Icons'
+                            if '06' in header_lower or 'incorrect' in header_lower or 'misuse' in header_lower or 'don\'t' in header_lower:
+                                return '06. Incorrect Usage'
+                            if '07' in header_lower or 'color overview' in header_lower or 'colour overview' in header_lower:
+                                return '07. Color Overview'
+                            if '08' in header_lower or 'primary palette' in header_lower or 'primary color' in header_lower or 'primary colour' in header_lower:
+                                return '08. Primary Palette'
+                            if '09' in header_lower or 'secondary palette' in header_lower or 'secondary color' in header_lower or 'accent color' in header_lower:
+                                return '09. Secondary Palette'
+                            if '10' in header_lower or 'color usage' in header_lower or 'color pairing' in header_lower or 'colour usage' in header_lower:
+                                return '10. Color Usage & Pairings'
+                            if '11' in header_lower or 'primary typeface' in header_lower or 'primary font' in header_lower or 'heading font' in header_lower:
+                                return '11. Primary Typeface'
+                            if '12' in header_lower or 'secondary typeface' in header_lower or 'secondary font' in header_lower or 'body font' in header_lower:
+                                return '12. Secondary Typeface'
+                            if '13' in header_lower or 'type style' in header_lower or 'text alignment' in header_lower or 'font style' in header_lower:
+                                return '13. Type Style & Alignment'
+                            if '14' in header_lower or 'photography' in header_lower or 'photo style' in header_lower or 'image style' in header_lower:
+                                return '14. Photography'
+                            if '15' in header_lower or 'iconography' in header_lower or 'icon style' in header_lower or 'icons' in header_lower:
+                                return '15. Iconography'
+                            if '16' in header_lower or 'motion' in header_lower or 'animation' in header_lower or 'video' in header_lower:
+                                return '16. Motion'
+                            if '17' in header_lower or 'digital' in header_lower or 'web' in header_lower or 'website' in header_lower or 'ui' in header_lower:
+                                return '17. Digital Applications'
+                            if '18' in header_lower or 'social media' in header_lower or 'social' in header_lower or 'instagram' in header_lower or 'facebook' in header_lower:
+                                return '18. Social Media'
+                            if '19' in header_lower or 'print' in header_lower or 'stationery' in header_lower or 'business card' in header_lower:
+                                return '19. Print Applications'
+                            if '20' in header_lower or 'voice' in header_lower or 'messaging' in header_lower or 'tone' in header_lower or 'copy' in header_lower:
+                                return '20. Voice & Messaging'
+                            # Generic fallbacks
+                            if 'logo' in header_lower or 'brand mark' in header_lower:
+                                return '01. Wordmark'
+                            if 'color' in header_lower or 'colour' in header_lower or 'palette' in header_lower:
+                                return '07. Color Overview'
+                            if 'typography' in header_lower or 'typeface' in header_lower or 'font' in header_lower:
+                                return '11. Primary Typeface'
+                            if 'visual' in header_lower or 'imagery' in header_lower:
+                                return '14. Photography'
+                            if 'application' in header_lower or 'usage' in header_lower:
+                                return '17. Digital Applications'
+                            return None
+                        
                         for line in file_content.split('\n'):
-                            # Check for section headers (## or ### followed by section number)
                             if line.strip().startswith('#'):
                                 # Save previous section
                                 if current_section and current_content:
-                                    imported_guidelines[current_section] = '\n'.join(current_content).strip()
+                                    content_text = '\n'.join(current_content).strip()
+                                    if current_section in imported_guidelines:
+                                        imported_guidelines[current_section] += '\n\n' + content_text
+                                    else:
+                                        imported_guidelines[current_section] = content_text
                                 
-                                # Extract section name
                                 header = line.strip().lstrip('#').strip()
-                                # Map common section headers
-                                section_mappings = {
-                                    '01': '01. Wordmark', '02': '02. Submark', '03': '03. Clearspace & Size',
-                                    '04': '04. Placement', '05': '05. Media Icons', '06': '06. Incorrect Usage',
-                                    '07': '07. Color Overview', '08': '08. Primary Palette', '09': '09. Secondary Palette',
-                                    '10': '10. Color Usage & Pairings', '11': '11. Primary Typeface', '12': '12. Secondary Typeface',
-                                    '13': '13. Type Style & Alignment', '14': '14. Photography', '15': '15. Iconography',
-                                    '16': '16. Motion', '17': '17. Digital Applications', '18': '18. Social Media',
-                                    '19': '19. Print Applications', '20': '20. Voice & Messaging',
-                                    'Wordmark': '01. Wordmark', 'Logo': '01. Wordmark', 'Color': '07. Color Overview',
-                                    'Typography': '11. Primary Typeface', 'Voice': '20. Voice & Messaging'
-                                }
-                                current_section = None
-                                for key, section in section_mappings.items():
-                                    if key in header:
-                                        current_section = section
-                                        break
-                                if not current_section and header:
-                                    # Use as Other Guidelines
-                                    current_section = '20. Voice & Messaging'
+                                current_section = match_section(header.lower())
                                 current_content = []
                             elif current_section:
                                 current_content.append(line)
                         
                         # Save last section
                         if current_section and current_content:
-                            imported_guidelines[current_section] = '\n'.join(current_content).strip()
+                            content_text = '\n'.join(current_content).strip()
+                            if current_section in imported_guidelines:
+                                imported_guidelines[current_section] += '\n\n' + content_text
+                            else:
+                                imported_guidelines[current_section] = content_text
                         
                         # If no sections found, put everything in Voice & Messaging
                         if not imported_guidelines:
