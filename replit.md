@@ -21,6 +21,10 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Database Persistence**: Save guidelines to Supabase
 
 **Dec 19, 2025 Updates**:
+- **Gemini Gem Export**: New export format creates AI persona instructions for Google Gemini
+  - Export brand guidelines as a "Brand Guardian" Gem
+  - Paste into Gemini to create a custom AI that knows your brand
+  - Includes brand identity, behavior rules, and example interactions
 - **Load/Save Brand Projects**: Upload previously worked-on brands or save current work
   - Load: Upload JSON file to restore brand profile, guidelines, analysis, and colors
   - Save: Download complete brand project as JSON for later use
