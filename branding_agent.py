@@ -2555,6 +2555,12 @@ Create DETAILED, ACTIONABLE brand guidelines for each section. Each section shou
 - Wordmark colorways (which colors the wordmark can appear in - typically black, white, and brand colors)
 - Rationale for wordmark design choices
 
+🎨 **AI GENERATION DIRECTIVES:**
+- MOOD_KEYWORDS: 5-10 mood/emotion keywords that define the logo feel (e.g., "modern, bold, trustworthy, innovative")
+- VISUAL_DNA: Core visual elements to always include (geometric shapes, curves, specific forms)
+- IMAGE_PROMPT_BASE: A ready-to-use prompt fragment for AI image generation featuring this logo
+- NEGATIVE_PROMPTS: Elements to AVOID when generating (e.g., "no gradients, no 3D effects, no cartoonish")
+
 **Identity_Submark** - Secondary/alternate mark:
 - Description of the submark/icon (simplified version of logo for small spaces)
 - When to use submark vs full wordmark (social avatars, favicons, small applications)
@@ -2601,6 +2607,11 @@ Create DETAILED, ACTIONABLE brand guidelines for each section. Each section shou
 - How many colors in the system (e.g., "13 hues that can be combined in multiple ways")
 - Foundation colors vs accent colors
 - Color psychology and why these colors work for this brand
+
+🎨 **AI GENERATION DIRECTIVES:**
+- COLOR_MOOD: Emotional associations for each color (e.g., "Blue=#1A2B3C evokes trust, calm, authority")
+- LIGHTING_CONDITIONS: Preferred lighting when showcasing colors (natural daylight, studio, warm ambient)
+- COLOR_HARMONY_RULES: Which colors MUST appear together in generated images
 
 **Color_Primary_Palette** - Core brand colors (3-5 colors):
 For EACH primary color provide:
@@ -2679,6 +2690,16 @@ ALIGNMENT RULES:
 - Photo DON'Ts (stock photo clichés to avoid, styles that don't fit)
 - Image resolution and format requirements
 
+🎨 **AI IMAGE GENERATION DIRECTIVES:**
+- STYLE_REFERENCE: Art/photography style keywords (e.g., "editorial, lifestyle, minimalist, high-fashion")
+- SHOT_TYPES: Preferred camera angles and framing (wide, medium, close-up, overhead, eye-level)
+- LIGHTING_SETUP: Specific lighting descriptions (soft diffused, dramatic side-lighting, golden hour, studio)
+- ATMOSPHERE_KEYWORDS: 10+ mood/atmosphere words to include in prompts (e.g., "warm, inviting, aspirational, authentic")
+- TEXTURE_PREFERENCES: Surface/material feel (matte, glossy, natural, organic, industrial)
+- DEPTH_OF_FIELD: Focus preferences (sharp throughout, shallow bokeh, selective focus)
+- IMAGE_PROMPT_TEMPLATE: A complete template prompt for generating on-brand photos
+- NEGATIVE_PROMPTS: 10+ elements to AVOID (e.g., "no clipart, no over-saturated, no cliche stock poses")
+
 **Visual_Iconography** - Icon system:
 - Icon style (line, filled, duotone, outlined)
 - Stroke weight (e.g., "2px consistent stroke")
@@ -2695,6 +2716,17 @@ ALIGNMENT RULES:
 - UI animation patterns (hover states, loading, scrolling)
 - Video intro/outro standards
 - Motion DON'Ts (no excessive bouncing, no jarring transitions)
+
+🎬 **AI VIDEO GENERATION DIRECTIVES:**
+- MOTION_STYLE: Overall movement aesthetic (smooth, kinetic, subtle, dynamic, fluid)
+- CAMERA_MOVEMENT: Preferred camera motions (pan, dolly, orbit, static, handheld)
+- PACING_TEMPO: Video rhythm (slow contemplative, medium steady, fast energetic)
+- TRANSITION_STYLES: How scenes connect (dissolve, cut, morph, wipe, fade)
+- DURATION_GUIDELINES: Recommended video lengths by type (hero: 15-30s, social: 6-15s, story: 5-10s)
+- SOUND_DESIGN_CUES: Audio mood (ambient, upbeat, minimal, orchestral, electronic)
+- VIDEO_PROMPT_TEMPLATE: A complete template prompt for generating on-brand videos
+- ASPECT_RATIOS: Platform-specific ratios (16:9 landscape, 9:16 vertical, 1:1 square)
+- NEGATIVE_PROMPTS: Motion styles to AVOID (e.g., "no shaky cam, no strobing, no excessive zoom")
 
 ---
 
@@ -2719,6 +2751,14 @@ ALIGNMENT RULES:
 - Post templates for quotes, announcements, promotions
 - Story/Reels templates
 - Hashtag strategy and branded hashtags
+
+🎨 **AI SOCIAL MEDIA GENERATION DIRECTIVES:**
+- PLATFORM_STYLES: Visual style variations by platform (Instagram: polished, Twitter: conversational, LinkedIn: professional)
+- POST_IMAGE_PROMPTS: Template prompts for generating social post images by type (quote, product, announcement)
+- STORY_VIDEO_PROMPTS: Template prompts for generating story/reel content
+- CAROUSEL_STRUCTURE: How to structure multi-image posts (intro, content, CTA)
+- TEXT_OVERLAY_RULES: Font, size, placement for text on images
+- ENGAGEMENT_CUES: Visual elements that drive engagement (faces, bright colors, motion)
 
 **Applications_Print** - Print and physical:
 - Business card layout (front/back, information hierarchy)
@@ -2893,6 +2933,15 @@ For PHOTOGRAPHY section:
 - Include lifestyle vs studio shot guidelines
 - Add aspect ratios for different platforms
 
+**🎨 AI IMAGE GENERATION DIRECTIVES (REQUIRED):**
+- STYLE_REFERENCE: 5-10 photography/art style keywords for AI prompts
+- SHOT_TYPES: List of camera angles to use (wide, medium, close-up, overhead)
+- LIGHTING_SETUP: Detailed lighting description for AI (e.g., "soft diffused natural light from left, warm 5500K")
+- ATMOSPHERE_KEYWORDS: 15+ mood words for AI prompts (warm, authentic, premium, etc.)
+- TEXTURE_PREFERENCES: Surface feels to include (matte, organic, clean, textured)
+- IMAGE_PROMPT_TEMPLATE: A complete example AI prompt for generating an on-brand photo
+- NEGATIVE_PROMPTS: 15+ elements AI should NEVER include (clipart, oversaturated, stock poses, etc.)
+
 For ICONOGRAPHY section:
 - Add detailed grid specifications with measurements
 - Include optical adjustments for different shapes
@@ -2951,6 +3000,17 @@ ADD COMPREHENSIVE VIDEO & MOTION SPECIFICATIONS:
 - Master file: Codec, bitrate, color space
 - Web delivery: MP4, H.264, bitrate recommendations
 - Social optimized: Platform-specific export settings
+
+**🎬 AI VIDEO GENERATION DIRECTIVES (REQUIRED):**
+- MOTION_STYLE: 5-10 motion aesthetic keywords for AI video prompts (smooth, fluid, dynamic, etc.)
+- CAMERA_MOVEMENT: Preferred camera motions for AI (pan left, dolly in, orbit, static, etc.)
+- PACING_TEMPO: Video rhythm descriptors (slow contemplative, medium steady, fast energetic)
+- TRANSITION_STYLES: How scenes should connect (dissolve, cut, morph, fade)
+- DURATION_BY_TYPE: Recommended lengths (hero: 15-30s, social: 6-15s, story: 5-10s)
+- SOUND_DESIGN_CUES: Audio mood keywords (ambient, upbeat, minimal, orchestral)
+- VIDEO_PROMPT_TEMPLATE: A complete example AI prompt for generating an on-brand video
+- ASPECT_RATIOS: Platform ratios (16:9 landscape, 9:16 vertical, 1:1 square)
+- NEGATIVE_PROMPTS: Motion styles AI should NEVER use (shaky cam, strobing, excessive zoom, etc.)
 
 Provide comprehensive expansion. Format with clear markdown subheadings."""
         }
