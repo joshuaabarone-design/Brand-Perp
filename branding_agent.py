@@ -4048,20 +4048,30 @@ def main():
                                     if val:
                                         extracted_profile['website'] = val
                         
-                        # Only use title as fallback if brand_name wasn't found in metadata
-                        if not extracted_profile.get('brand_name') or extracted_profile['brand_name'] == filename_brand:
+                        # Extract brand name from title if not found in metadata section
+                        # This handles files exported before profile metadata was added
+                        if not extracted_profile.get('brand_name') or extracted_profile['brand_name'] == filename_brand or extracted_profile['brand_name'] == 'Imported Brand':
                             for line in lines[:10]:  # Check first 10 lines
-                                if line.strip().startswith('# '):
-                                    title = line.strip().lstrip('#').strip()
-                                    # Handle "BrandName Brand Guidelines" format
-                                    if 'brand guidelines' in title.lower():
-                                        brand_part = title.lower().replace('brand guidelines', '').strip()
-                                        if brand_part:
-                                            extracted_profile['brand_name'] = brand_part.title()
-                                            break
-                                    elif len(title) < 50 and 'guidelines' not in title.lower():
-                                        extracted_profile['brand_name'] = title
+                                line_stripped = line.strip()
+                                # Handle title line with or without # prefix
+                                if line_stripped.startswith('#'):
+                                    title = line_stripped.lstrip('#').strip()
+                                elif line_stripped and not line_stripped.startswith('*') and not line_stripped.startswith('-') and not line_stripped.startswith('Generated'):
+                                    # First non-empty, non-markdown line could be title
+                                    title = line_stripped
+                                else:
+                                    continue
+                                    
+                                # Handle "BrandName Brand Guidelines" format
+                                if 'brand guidelines' in title.lower():
+                                    brand_part = title.replace('Brand Guidelines', '').replace('brand guidelines', '').strip()
+                                    if brand_part:
+                                        extracted_profile['brand_name'] = brand_part
+                                        print(f"Extracted brand name from title: {brand_part}")
                                         break
+                                elif len(title) < 80 and 'guidelines' not in title.lower() and 'section' not in title.lower():
+                                    extracted_profile['brand_name'] = title
+                                    break
                         
                         # Debug: print what was extracted
                         print(f"Extracted profile from MD: {extracted_profile}")
