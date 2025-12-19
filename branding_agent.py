@@ -4136,7 +4136,12 @@ def main():
                             '20. Voice & Messaging': imported_guidelines.get('20. Voice & Messaging', '')
                         }
                         
-                        st.success(f"✅ Loaded guidelines: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
+                        # Count how many sections have content
+                        filled_sections = sum(1 for v in st.session_state.brand_guidelines.values() if v and v.strip())
+                        st.session_state.guidelines_imported = True
+                        st.session_state.brand_analysis = f"Guidelines imported from {uploaded_filename} with {filled_sections} sections populated."
+                        
+                        st.success(f"✅ Loaded {filled_sections} guideline sections from {st.session_state.brand_profile.get('brand_name', 'Brand')}! Go to Guidelines tab to view/edit.")
                         st.rerun()
                     else:
                         # Handle JSON files
@@ -5108,8 +5113,22 @@ Most brand projects work great with manually uploaded assets!
     
         # ANALYZE SECTION (within Brand tab)
         st.markdown("---")
-        st.markdown("### Analyze Brand")
-        st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
+        
+        # Check if guidelines already exist
+        has_existing_guidelines = bool(st.session_state.brand_guidelines and any(v and v.strip() for v in st.session_state.brand_guidelines.values()))
+        guidelines_imported = st.session_state.get('guidelines_imported', False)
+        
+        if has_existing_guidelines:
+            filled_count = sum(1 for v in st.session_state.brand_guidelines.values() if v and v.strip())
+            if guidelines_imported:
+                st.markdown("### ✅ Guidelines Loaded")
+                st.markdown(f'<p style="color: #94a3b8;">You have <strong>{filled_count}</strong> guideline sections loaded. Go to the <strong>Guidelines</strong> tab to view/edit, or re-analyze below to enhance them.</p>', unsafe_allow_html=True)
+            else:
+                st.markdown("### ✅ Guidelines Generated")
+                st.markdown(f'<p style="color: #94a3b8;">Your brand has <strong>{filled_count}</strong> guideline sections. Go to the <strong>Guidelines</strong> tab to view/edit, or re-analyze below.</p>', unsafe_allow_html=True)
+        else:
+            st.markdown("### Analyze Brand")
+            st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
         
         # Check if brand profile exists
         if not st.session_state.brand_profile.get('brand_name'):
@@ -5171,7 +5190,9 @@ Most brand projects work great with manually uploaded assets!
                 else:
                     images_to_analyze = 0
             
-            if st.button("🔍 Analyze Brand & Generate Guidelines", type="primary", use_container_width=True):
+            # Button text changes based on whether guidelines exist
+            button_label = "🔄 Re-analyze & Regenerate Guidelines" if has_existing_guidelines else "🔍 Analyze Brand & Generate Guidelines"
+            if st.button(button_label, type="primary", use_container_width=True):
                 with st.spinner(f"Analyzing {brand_name}..."):
                     profile = st.session_state.brand_profile
                     
@@ -5355,8 +5376,9 @@ Be specific and actionable in your recommendations.
                     generated_guidelines = generate_brand_guidelines(gemini_client, brand_info)
                     if generated_guidelines:
                         st.session_state.brand_guidelines = generated_guidelines
+                        st.session_state.guidelines_imported = False  # Clear import flag since we regenerated
                     
-                    st.success("Analysis complete! Guidelines generated. Check the Guidelines tab to review and the Evolve tab to refine.")
+                    st.success("Analysis complete! Guidelines generated. Check the Guidelines tab to review and the Chat tab to refine.")
                     st.rerun()
             
             # Display analysis results
