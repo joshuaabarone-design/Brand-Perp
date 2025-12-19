@@ -920,7 +920,7 @@ Provide a focused, actionable response that the master agent can use in the over
                 config={
                     'system_instruction': system_prompt,
                     'temperature': 0.7,
-                    'max_output_tokens': 2000
+                    'max_output_tokens': 8000
                 }
             )
             response_text = response.text if hasattr(response, 'text') else str(response)
@@ -936,7 +936,7 @@ Provide a focused, actionable response that the master agent can use in the over
                         {"role": "user", "content": full_prompt}
                     ],
                     temperature=0.7,
-                    max_tokens=2000
+                    max_tokens=8000
                 )
                 response_text = response.choices[0].message.content
             else:
@@ -1059,7 +1059,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                         {"role": "system", "content": sub_agent_prompt},
                         {"role": "user", "content": analysis_prompt}
                     ],
-                    max_tokens=4000,
+                    max_tokens=8000,
                     temperature=0.6
                 )
                 analysis_text = response.choices[0].message.content
@@ -1071,7 +1071,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                 model=selected_model,
                 contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
                 config={
-                    'max_output_tokens': 4000,
+                    'max_output_tokens': 8000,
                     'temperature': 0.6
                 }
             )
@@ -1196,7 +1196,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                 model=selected_model,
                 contents=[{"parts": parts_list}],
                 config={
-                    'max_output_tokens': 4000,
+                    'max_output_tokens': 8000,
                     'temperature': 0.6
                 }
             )
@@ -1221,7 +1221,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                 response = xai_client.chat.completions.create(
                     model="grok-2-vision-1212",
                     messages=[{"role": "user", "content": image_content}],
-                    max_tokens=4000,
+                    max_tokens=8000,
                     temperature=0.6
                 )
                 analysis_text = response.choices[0].message.content
@@ -1231,7 +1231,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                     model=selected_model,
                     contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
                     config={
-                        'max_output_tokens': 4000,
+                        'max_output_tokens': 8000,
                         'temperature': 0.6
                     }
                 )
@@ -1249,7 +1249,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                             {"role": "system", "content": sub_agent_prompt},
                             {"role": "user", "content": analysis_prompt}
                         ],
-                        max_tokens=4000,
+                        max_tokens=8000,
                         temperature=0.6
                     )
                     analysis_text = response.choices[0].message.content
@@ -1260,7 +1260,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                     model=selected_model,
                     contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
                     config={
-                        'max_output_tokens': 4000,
+                        'max_output_tokens': 8000,
                         'temperature': 0.6
                     }
                 )
@@ -1379,7 +1379,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                         {"role": "system", "content": sub_agent_prompt},
                         {"role": "user", "content": analysis_prompt}
                     ],
-                    max_tokens=4000,
+                    max_tokens=8000,
                     temperature=0.6
                 )
                 analysis_text = response.choices[0].message.content
@@ -1391,7 +1391,7 @@ Provide your analysis in a structured format that can be integrated into the mas
                 model=selected_model,
                 contents=f"{sub_agent_prompt}\n\n{analysis_prompt}",
                 config={
-                    'max_output_tokens': 4000,
+                    'max_output_tokens': 8000,
                     'temperature': 0.6
                 }
             )
@@ -1473,7 +1473,7 @@ Provide specific, visual details about the brand's identity."""
             contents=prompt,
             config={
                 "temperature": 0.3,
-                "max_output_tokens": 2000
+                "max_output_tokens": 8000
             }
         )
         
@@ -2353,7 +2353,7 @@ def chat_with_gemini(gemini_client, system_prompt: str, messages: List[Dict[str,
             model=selected_model,
             contents=full_prompt,
             config=types.GenerateContentConfig(
-                max_output_tokens=2000,
+                max_output_tokens=8000,
                 temperature=temperature
             )
         )
@@ -2470,7 +2470,7 @@ Be specific and constructive in your feedback."""
                 }
             ],
             config=types.GenerateContentConfig(
-                max_output_tokens=2000
+                max_output_tokens=8000
             )
         )
         
