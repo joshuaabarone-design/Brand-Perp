@@ -4066,6 +4066,21 @@ def main():
                     try:
                         brand_data = json.loads(uploaded_brand.read().decode('utf-8'))
                         
+                        # Clear cached widget keys for guidelines text areas
+                        # This ensures the new values are displayed after loading
+                        section_keys = [
+                            '01. Wordmark', '02. Submark', '03. Clearspace & Size', '04. Placement',
+                            '05. Media Icons', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette',
+                            '09. Secondary Palette', '10. Color Usage & Pairings', '11. Primary Typeface',
+                            '12. Secondary Typeface', '13. Type Style & Alignment', '14. Photography',
+                            '15. Iconography', '16. Motion', '17. Digital Applications', '18. Social Media',
+                            '19. Print Applications', '20. Voice & Messaging'
+                        ]
+                        for section_key in section_keys:
+                            widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
+                            if widget_key in st.session_state:
+                                del st.session_state[widget_key]
+                        
                         # Load brand profile
                         if 'profile' in brand_data:
                             st.session_state.brand_profile = brand_data['profile']
