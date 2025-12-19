@@ -4048,20 +4048,23 @@ def main():
                                     if val:
                                         extracted_profile['website'] = val
                         
-                        # Also try to extract brand name from title (# BrandName Brand Guidelines)
-                        for line in lines[:10]:  # Check first 10 lines
-                            if line.strip().startswith('# '):
-                                title = line.strip().lstrip('#').strip()
-                                # Handle "BrandName Brand Guidelines" format
-                                if 'brand guidelines' in title.lower():
-                                    brand_part = title.lower().replace('brand guidelines', '').strip()
-                                    if brand_part:
-                                        # Title case the brand name
-                                        extracted_profile['brand_name'] = brand_part.title()
+                        # Only use title as fallback if brand_name wasn't found in metadata
+                        if not extracted_profile.get('brand_name') or extracted_profile['brand_name'] == filename_brand:
+                            for line in lines[:10]:  # Check first 10 lines
+                                if line.strip().startswith('# '):
+                                    title = line.strip().lstrip('#').strip()
+                                    # Handle "BrandName Brand Guidelines" format
+                                    if 'brand guidelines' in title.lower():
+                                        brand_part = title.lower().replace('brand guidelines', '').strip()
+                                        if brand_part:
+                                            extracted_profile['brand_name'] = brand_part.title()
+                                            break
+                                    elif len(title) < 50 and 'guidelines' not in title.lower():
+                                        extracted_profile['brand_name'] = title
                                         break
-                                elif len(title) < 50 and 'guidelines' not in title.lower():
-                                    extracted_profile['brand_name'] = title
-                                    break
+                        
+                        # Debug: print what was extracted
+                        print(f"Extracted profile from MD: {extracted_profile}")
                         
                         st.session_state.brand_profile = extracted_profile
                         
