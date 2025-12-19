@@ -4064,6 +4064,9 @@ def main():
                 
                 if uploaded_brand:
                     try:
+                        # Capture filename BEFORE reading (may be lost after read)
+                        uploaded_filename = uploaded_brand.name if hasattr(uploaded_brand, 'name') else 'brand_project.json'
+                        
                         brand_data = json.loads(uploaded_brand.read().decode('utf-8'))
                         
                         # Clear cached widget keys for guidelines text areas
@@ -4081,13 +4084,46 @@ def main():
                             if widget_key in st.session_state:
                                 del st.session_state[widget_key]
                         
-                        # Load brand profile
+                        # Load brand profile - ensure brand_name is always set
                         if 'profile' in brand_data:
                             st.session_state.brand_profile = brand_data['profile']
+                        else:
+                            # Create default profile if not present
+                            st.session_state.brand_profile = {
+                                'brand_name': '',
+                                'industry': '',
+                                'description': '',
+                                'target_audience': '',
+                                'website': ''
+                            }
+                        
+                        # Ensure brand_name is always set - required for app functionality
+                        if not st.session_state.brand_profile.get('brand_name'):
+                            # Extract from filename - handle various extensions
+                            import os
+                            base_name = os.path.splitext(uploaded_filename)[0]
+                            # Remove common suffixes
+                            for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines']:
+                                base_name = base_name.replace(suffix, '')
+                            # Convert underscores/hyphens to spaces and title case
+                            brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
+                            st.session_state.brand_profile['brand_name'] = brand_name if brand_name else 'Imported Brand'
+                        
+                        # Double-check brand_name is not empty
+                        if not st.session_state.brand_profile.get('brand_name'):
+                            st.session_state.brand_profile['brand_name'] = 'Imported Brand'
                         
                         # Load guidelines with 20-section mapping
+                        # Handle both nested 'guidelines' key and root-level guidelines
                         if 'guidelines' in brand_data:
                             imported = brand_data['guidelines']
+                        elif any(key.startswith('0') or 'Identity' in key or 'Color' in key for key in brand_data.keys()):
+                            # Guidelines are at root level
+                            imported = brand_data
+                        else:
+                            imported = {}
+                        
+                        if imported:
                             new_guidelines = {
                                 '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
                                 '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
@@ -4112,13 +4148,11 @@ def main():
                             }
                             st.session_state.brand_guidelines = new_guidelines
                         
-                        # Load analysis if present
-                        if 'analysis' in brand_data:
-                            st.session_state.brand_analysis = brand_data['analysis']
+                        # Load analysis if present (always initialize)
+                        st.session_state.brand_analysis = brand_data.get('analysis', '')
                         
-                        # Load colors if present
-                        if 'colors' in brand_data:
-                            st.session_state.website_colors = brand_data['colors']
+                        # Load colors (always initialize)
+                        st.session_state.website_colors = brand_data.get('colors', [])
                         
                         # Backfill all app state for full functionality
                         # Load inspiration images
