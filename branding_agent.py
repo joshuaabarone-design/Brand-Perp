@@ -352,42 +352,85 @@ AGENTFORGE_STYLE = """
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     
-    /* Fix text visibility on light backgrounds */
+    /* Dark theme form inputs */
     .stTextInput input, .stTextArea textarea, .stSelectbox select {
-        color: #1e293b !important;
-        background-color: #f8fafc !important;
+        color: #f1f5f9 !important;
+        background-color: #1e293b !important;
+        border: 1px solid #334155 !important;
     }
     
     .stTextInput input::placeholder, .stTextArea textarea::placeholder {
         color: #64748b !important;
     }
     
-    /* Data editor and tables with light backgrounds */
+    /* Dark theme data tables */
     [data-testid="stDataFrame"], [data-testid="stTable"] {
-        color: #1e293b !important;
+        color: #f1f5f9 !important;
+        background-color: #1e293b !important;
     }
     
     [data-testid="stDataFrame"] td, [data-testid="stDataFrame"] th,
     [data-testid="stTable"] td, [data-testid="stTable"] th {
-        color: #1e293b !important;
+        color: #f1f5f9 !important;
+        background-color: #1e293b !important;
     }
     
     /* Multiselect tags */
     .stMultiSelect [data-baseweb="tag"] {
-        color: #1e293b !important;
-        background-color: #e2e8f0 !important;
+        color: #f1f5f9 !important;
+        background-color: #4f46e5 !important;
     }
     
     /* Number input */
     .stNumberInput input {
-        color: #1e293b !important;
-        background-color: #f8fafc !important;
+        color: #f1f5f9 !important;
+        background-color: #1e293b !important;
+        border: 1px solid #334155 !important;
     }
     
     /* Date/time inputs */
     .stDateInput input, .stTimeInput input {
-        color: #1e293b !important;
-        background-color: #f8fafc !important;
+        color: #f1f5f9 !important;
+        background-color: #1e293b !important;
+        border: 1px solid #334155 !important;
+    }
+    
+    /* Expander styling */
+    .streamlit-expanderHeader {
+        background-color: rgba(30, 41, 59, 0.8) !important;
+        border: 1px solid #334155 !important;
+        border-radius: 8px !important;
+    }
+    
+    .streamlit-expanderContent {
+        background-color: rgba(15, 23, 42, 0.6) !important;
+        border: 1px solid #334155 !important;
+        border-top: none !important;
+        border-radius: 0 0 8px 8px !important;
+    }
+    
+    /* File uploader dark theme */
+    .stFileUploader {
+        background-color: rgba(30, 41, 59, 0.5) !important;
+        border: 1px dashed #4f46e5 !important;
+        border-radius: 8px !important;
+    }
+    
+    /* Tab styling */
+    .stTabs [data-baseweb="tab-list"] {
+        background-color: rgba(30, 41, 59, 0.5) !important;
+        border-radius: 8px !important;
+        gap: 4px !important;
+    }
+    
+    .stTabs [data-baseweb="tab"] {
+        background-color: transparent !important;
+        color: #94a3b8 !important;
+    }
+    
+    .stTabs [aria-selected="true"] {
+        background-color: rgba(79, 70, 229, 0.3) !important;
+        color: #a5b4fc !important;
     }
     
     /* Select box dropdown items */
