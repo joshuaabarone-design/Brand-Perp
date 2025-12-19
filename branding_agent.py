@@ -2786,7 +2786,7 @@ ALIGNMENT RULES:
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=BrandGuidelines,
-                    max_output_tokens=16000
+                    max_output_tokens=32000
                 )
             )
             
@@ -2828,6 +2828,8 @@ ALIGNMENT RULES:
         except json.JSONDecodeError as e:
             print(f"JSON decode error on attempt {attempt + 1}: {e}")
             if attempt < max_retries - 1:
+                import time
+                time.sleep(2)
                 continue
             st.error("Failed to generate guidelines. The AI response was incomplete. Please try again.")
             return {}
@@ -2836,6 +2838,8 @@ ALIGNMENT RULES:
             error_details = traceback.format_exc()
             print(f"Error in generate_brand_guidelines (attempt {attempt + 1}): {error_details}")
             if attempt < max_retries - 1:
+                import time
+                time.sleep(2)
                 continue
             st.error(f"Failed to generate guidelines: {str(e)}")
             return {}
