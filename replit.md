@@ -3,24 +3,25 @@
 ## Overview
 This project is an AI-powered branding and marketing consultation platform. **Brand Forge AI** (formerly Market Branding Agent) offers AI-powered branding consultation, brand research, visual asset generation (logos, color palettes, mood boards), brand consistency analysis, comprehensive brand guideline creation, and persistent storage of brand guidelines via Supabase with Replit Auth for authentication. The application utilizes Gemini AI (user-selectable models including gemini-2.5-flash, gemini-2.5-pro, gemini-2.0-flash, etc.) for chat consultation, brand research, and guidelines generation, Grok Vision for brand analysis, and Grok Aurora (grok-2-image-1212) for visual asset generation. The vision is to provide professional AI tools for businesses to enhance their branding with expert guidance and visual assets.
 
-## Recent Changes (Dec 2, 2025)
-**Complete Workflow Redesign - Brand Evolution Focus**:
-- Redesigned app for focused brand evolution workflow:
-  1. **Brand Setup** → Enter brand info, upload visual assets
-  2. **Analyze** → AI analyzes brand and auto-generates guidelines  
-  3. **Guidelines** → View/edit auto-generated guidelines
-  4. **Evolve** → Chat to morph and improve brand with AI suggestions
+## Recent Changes (Dec 19, 2025)
+**App Streamlining - Simplified Navigation**:
+- Consolidated from 5 tabs to 3 clean tabs:
+  1. **Brand** → Setup + Analyze combined (enter info, upload assets, run analysis)
+  2. **Guidelines** → View/edit/export brand guidelines
+  3. **Chat** → Evolve and refine your brand with AI conversation
+- **Prominent Upload**: Load brand projects right at the top of Brand tab
+- **Simplified Sidebar**: Removed verbose agent display, cleaner account section
+- **Removed Teams Tab**: Team collaboration feature removed for simplicity
 
 **Key Features**:
 - **Brand Profile System**: Store brand name, industry, description, target audience, website
-- **Image Upload & Analysis**: Upload logos and materials for Grok Vision analysis
+- **Image Upload & Analysis**: Upload logos and materials for AI analysis
 - **Auto-Generated Guidelines**: Analysis automatically creates initial brand guidelines
-- **Brand Evolution Chat**: Dedicated chat for refining brand with quick actions (Modernize, Fresh Colors, Friendlier Tone, Suggest Improvements)
-- **Apply Suggestions**: One-click to apply evolution suggestions to guidelines
-- **Guidelines Export**: Export as Markdown or Text files
-- **Database Persistence**: Save guidelines to Supabase
+- **Brand Evolution Chat**: Dedicated chat for refining brand with AI
+- **Guidelines Export**: Export as Markdown, Text, or Gemini Gem format
+- **Database Persistence**: Save guidelines to PostgreSQL
 
-**Dec 19, 2025 Updates**:
+**Earlier Dec 19, 2025 Updates**:
 - **Gemini Gem Export**: New export format creates AI persona instructions for Google Gemini
   - Export brand guidelines as a "Brand Guardian" Gem
   - Paste into Gemini to create a custom AI that knows your brand

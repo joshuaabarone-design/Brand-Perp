@@ -3529,142 +3529,20 @@ You are not just a brand consultant—you are a cognitive architect designing ho
     }
 
 def render_sidebar(db_engine, agent):
-    """Render the modern sidebar"""
+    """Render the streamlined sidebar"""
     with st.sidebar:
         # Logo and branding
         st.markdown("""
-        <div style="text-align: center; padding: 1rem 0;">
-            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔮</div>
-            <div style="font-size: 1.25rem; font-weight: 700; background: linear-gradient(90deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Brand Forge AI</div>
-            <div style="font-size: 0.75rem; color: #94a3b8;">AI-Powered Brand Strategy</div>
+        <div style="text-align: center; padding: 0.5rem 0;">
+            <div style="font-size: 2rem; margin-bottom: 0.25rem;">🔮</div>
+            <div style="font-size: 1.1rem; font-weight: 700; color: #a78bfa;">Brand Forge AI</div>
         </div>
         """, unsafe_allow_html=True)
         
         st.markdown("---")
         
-        # Current Agent section
-        st.markdown("### Current Agent")
-        st.markdown(f"""
-        <div class="agent-status">
-            <div class="status-dot"></div>
-            <span style="font-weight: 600;">{agent.get('name', 'Brand Forge AI')}</span>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        agent_source = agent.get('source', 'local')
-        source_label = "AgentForge" if agent_source == 'agentforge' else "Built-in"
-        
-        # Refresh agent button
-        storage_client = st.session_state.get('storage_client')
-        if st.button("🔄 Refresh Agent", use_container_width=True, help="Pull latest from AgentForge"):
-            with st.spinner("Fetching..."):
-                refreshed = refresh_agent_from_agentforge(agent_id=7, storage_client=storage_client)
-                if refreshed:
-                    st.success("Agent updated!")
-                    st.session_state.chat_history = []
-                    st.rerun()
-                else:
-                    st.warning("Could not refresh. Using cached agent.")
-        
-        # Sub-Agents Section
-        st.markdown("---")
-        st.markdown("### 🤖 Agent System")
-        
-        doc_name = agent.get('document_name', 'agent_7.json')
-        st.markdown(f"""
-        <div style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                <div style="width: 8px; height: 8px; background: #22c55e; border-radius: 50%; animation: pulse 2s infinite;"></div>
-                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem;">Master Agent</span>
-                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 4px;">{source_label}</span>
-            </div>
-            <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">{agent.get('name', 'Cognitive Brand Systems Architect')}</div>
-            <div style="color: #94a3b8; font-size: 0.75rem; margin-top: 4px;">ID: 7 • 📄 {doc_name}</div>
-        </div>
-        """, unsafe_allow_html=True)
-        
-        # Display sub-agents dynamically from session state
-        sub_agents = st.session_state.get('sub_agents', {})
-        
-        # If sub_agents not loaded yet, use registry as fallback display
-        if not sub_agents:
-            sub_agents = {
-                role: {
-                    'id': info['id'],
-                    'name': info['name'],
-                    'role': role,
-                    'description': info['description'],
-                    'source': 'fallback'
-                }
-                for role, info in SUB_AGENT_REGISTRY.items()
-            }
-        
-        active_count = len([s for s in sub_agents.values() if s.get('source') == 'agentforge'])
-        total_count = len(sub_agents)
-        
-        role_icons = {'text': '📝', 'image': '🖼️', 'video': '🎬'}
-        role_labels = {'text': 'Text & messaging', 'image': 'Visual identity', 'video': 'Video content'}
-        
-        sub_agents_html = f"""
-        <div style="padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(168, 85, 247, 0.15)); border-radius: 10px; border: 1px solid rgba(99, 102, 241, 0.3); margin-bottom: 12px;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">
-                <span style="font-weight: 600; color: #e2e8f0; font-size: 0.9rem;">Sub-Agents</span>
-                <span style="font-size: 0.7rem; color: #94a3b8; background: rgba(99, 102, 241, 0.2); padding: 2px 6px; border-radius: 4px;">{active_count}/{total_count} from AgentForge</span>
-            </div>
-        """
-        
-        for role in ['text', 'image', 'video']:
-            if role in sub_agents:
-                sa = sub_agents[role]
-                icon = role_icons.get(role, '🤖')
-                name = sa.get('name', SUB_AGENT_REGISTRY.get(role, {}).get('name', 'Unknown'))
-                agent_id = sa.get('id', SUB_AGENT_REGISTRY.get(role, {}).get('id', '?'))
-                source = sa.get('source', 'fallback')
-                source_label = "AgentForge" if source == 'agentforge' else "Fallback"
-                status_color = "#22c55e" if source == 'agentforge' else "#f59e0b"
-                
-                sub_agents_html += f"""
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                <div style="width: 6px; height: 6px; background: {status_color}; border-radius: 50%;"></div>
-                <div style="color: #a78bfa; font-size: 0.85rem; font-weight: 500;">{icon} {name}</div>
-            </div>
-            <div style="color: #94a3b8; font-size: 0.7rem; margin-left: 14px; margin-bottom: 8px;">ID: {agent_id} • {role_labels.get(role, role)} • <span style="color: {status_color};">{source_label}</span></div>
-                """
-        
-        sub_agents_html += "</div>"
-        st.markdown(sub_agents_html, unsafe_allow_html=True)
-        
-        # Refresh sub-agents button
-        if st.button("🔄 Refresh Sub-Agents", use_container_width=True, help="Pull latest sub-agents from AgentForge"):
-            with st.spinner("Fetching sub-agents..."):
-                storage_client = st.session_state.get('storage_client')
-                refreshed_count = 0
-                for role, info in SUB_AGENT_REGISTRY.items():
-                    sub_agent = fetch_agent_from_agentforge(agent_id=info['id'], storage_client=storage_client)
-                    if sub_agent:
-                        sub_agent['role'] = role
-                        sub_agent['description'] = info['description']
-                        sub_agent['capabilities'] = info['capabilities']
-                        st.session_state.sub_agents[role] = sub_agent
-                        refreshed_count += 1
-                    else:
-                        st.session_state.sub_agents[role] = {
-                            'id': info['id'],
-                            'name': info['name'],
-                            'role': role,
-                            'description': info['description'],
-                            'capabilities': info['capabilities'],
-                            'source': 'fallback'
-                        }
-                if refreshed_count > 0:
-                    st.success(f"Refreshed {refreshed_count} sub-agents!")
-                else:
-                    st.warning("Could not refresh. Using fallback agents.")
-                st.rerun()
-        
-        # AI Provider and Model Selection
-        st.markdown("---")
-        st.markdown("### AI Model")
+        # AI Model Selection (simplified)
+        st.markdown("**AI Model**")
         
         # Provider selection
         providers = ["Gemini (Google)", "Grok (xAI)"]
@@ -3736,9 +3614,8 @@ def render_sidebar(db_engine, agent):
             }
             st.caption(model_info.get(selected_model, ""))
         
-        # Authentication section
+        # Authentication section (simplified)
         st.markdown("---")
-        st.markdown("### Account")
         
         # Check for existing session or Replit auth
         replit_user = get_replit_user()
@@ -3751,104 +3628,34 @@ def render_sidebar(db_engine, agent):
                 save_user_to_db(db_engine, replit_user)
         
         if current_user:
-            # User card with profile
-            profile_img = current_user.get('profile_image', '')
             user_name = current_user.get('name', 'User')
-            user_email = current_user.get('email', '')
-            
-            if profile_img:
-                st.markdown(f"""
-                <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2)); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.3);">
-                    <img src="{profile_img}" style="width: 40px; height: 40px; border-radius: 50%; border: 2px solid #6366f1;" />
-                    <div>
-                        <div style="font-weight: 600; color: #e2e8f0;">{user_name}</div>
-                        <div style="font-size: 0.75rem; color: #22c55e;">● Signed in</div>
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-            else:
-                st.markdown(f"""
-                <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2)); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.3);">
-                    <div style="width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #a855f7); display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">{user_name[0].upper() if user_name else '?'}</div>
-                    <div>
-                        <div style="font-weight: 600; color: #e2e8f0;">{user_name}</div>
-                        <div style="font-size: 0.75rem; color: #22c55e;">● Signed in</div>
-                        {f'<div style="font-size: 0.7rem; color: #94a3b8;">{user_email}</div>' if user_email else ''}
-                    </div>
-                </div>
-                """, unsafe_allow_html=True)
-            
-            # Sign out button
+            st.markdown(f"**{user_name}** ✓")
             if st.button("Sign Out", key="sign_out_btn", use_container_width=True):
                 st.session_state.current_user = None
                 st.session_state.show_login_form = False
                 st.rerun()
         else:
-            # Sign in prompt
-            st.markdown("""
-            <div style="padding: 12px; background: rgba(99, 102, 241, 0.1); border-radius: 12px; border: 1px solid rgba(99, 102, 241, 0.2); text-align: center; margin-bottom: 8px;">
-                <div style="color: #e2e8f0; font-weight: 500; margin-bottom: 4px;">Sign in to save your work</div>
-                <div style="color: #94a3b8; font-size: 0.8rem;">Access teams & save guidelines</div>
-            </div>
-            """, unsafe_allow_html=True)
+            st.caption("Sign in to save work")
             render_email_login()
         
-        # Custom Agent selection (if logged in and has custom agents)
-        if db_engine and st.session_state.get('current_user'):
-            user_agents = list_user_agents(db_engine)
-            
-            if user_agents:
-                st.markdown("---")
-                st.markdown("### Custom Agents")
-                
-                agent_options = ["Default"] + [a.get('name', 'Unnamed') for a in user_agents]
-                
-                selected = st.selectbox(
-                    "Agent",
-                    agent_options,
-                    key="agent_selector",
-                    label_visibility="collapsed"
-                )
-                
-                if st.button("Load", use_container_width=True):
-                    if selected == "Default":
-                        st.session_state.agent = get_default_agent()
-                        st.session_state.chat_history = []
-                        st.rerun()
-                    else:
-                        idx = agent_options.index(selected) - 1
-                        agent_data = user_agents[idx]
-                        loaded = load_agent_from_db(db_engine, agent_data['id'])
-                        if loaded:
-                            st.session_state.agent = loaded
-                            st.session_state.chat_history = []
-                            st.rerun()
-        
-        # Quick actions
+        # Quick actions (simplified)
         st.markdown("---")
-        st.markdown("### Actions")
-        
-        col1, col2 = st.columns(2)
-        with col1:
-            if st.button("🔄 New Chat", use_container_width=True, help="Start fresh conversation"):
-                st.session_state.chat_history = []
-                st.rerun()
-        with col2:
-            if st.button("🆕 New Brand", use_container_width=True, help="Start new brand project"):
-                st.session_state.brand_profile = {}
-                st.session_state.brand_analysis = ''
-                st.session_state.brand_guidelines = {}
-                st.session_state.uploaded_brand_images = []
-                st.session_state.inspiration_results = {}
-                st.session_state.inspiration_images = []
-                st.session_state.inspiration_videos = []
-                st.session_state.scraped_brand_data = []
-                st.session_state.inspiration_text_analysis = {}
-                st.session_state.inspiration_image_analysis = {}
-                st.session_state.inspiration_video_analysis = {}
-                st.session_state.output_template = ''
-                st.session_state.chat_history = []
-                st.rerun()
+        if st.button("🆕 New Brand", use_container_width=True, help="Start new brand project"):
+            st.session_state.brand_profile = {}
+            st.session_state.brand_analysis = ''
+            st.session_state.brand_guidelines = {}
+            st.session_state.uploaded_brand_images = []
+            st.session_state.inspiration_results = {}
+            st.session_state.inspiration_images = []
+            st.session_state.inspiration_videos = []
+            st.session_state.scraped_brand_data = []
+            st.session_state.inspiration_text_analysis = {}
+            st.session_state.inspiration_image_analysis = {}
+            st.session_state.inspiration_video_analysis = {}
+            st.session_state.output_template = ''
+            st.session_state.chat_history = []
+            st.session_state.evolution_messages = []
+            st.rerun()
         
         # Saved Brands section
         if db_engine and st.session_state.get('current_user'):
@@ -4033,208 +3840,117 @@ def main():
         </div>
         """, unsafe_allow_html=True)
     
-    # Main tabs - NEW WORKFLOW
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "📝 Brand Setup", 
-        "🔍 Analyze", 
+    # Main tabs - STREAMLINED (3 tabs)
+    tab1, tab2, tab3 = st.tabs([
+        "🏢 Brand", 
         "📋 Guidelines",
-        "🔄 Evolve",
-        "👥 Teams"
+        "💬 Chat"
     ])
     
-    # TAB 1: Brand Setup
+    # TAB 1: Brand (Combined Setup + Analyze)
     with tab1:
-        st.markdown("### Brand Setup")
-        st.markdown('<p style="color: #94a3b8;">Enter your brand information and upload visual assets for analysis</p>', unsafe_allow_html=True)
+        # Upload section at TOP - prominent
+        upload_col, save_col = st.columns([2, 1])
+        with upload_col:
+            uploaded_brand = st.file_uploader(
+                "📂 Load existing brand project (JSON)",
+                type=['json'],
+                key="brand_project_upload",
+                help="Upload a previously exported brand project"
+            )
         
-        # Load/Save Brand Project section
-        with st.expander("📂 Load or Save Brand Project", expanded=False):
-            st.markdown('<p style="color: #94a3b8;">Upload a previously saved brand project or save your current work</p>', unsafe_allow_html=True)
-            
-            load_col, save_col = st.columns(2)
-            
-            with load_col:
-                st.markdown("**Load Brand Project**")
-                uploaded_brand = st.file_uploader(
-                    "Upload brand project file (JSON)",
-                    type=['json'],
-                    key="brand_project_upload",
-                    help="Load a previously exported brand project including profile and guidelines"
+        with save_col:
+            if st.session_state.brand_profile.get('brand_name'):
+                brand_export = {
+                    'profile': st.session_state.brand_profile,
+                    'guidelines': st.session_state.brand_guidelines,
+                    'analysis': st.session_state.get('brand_analysis', ''),
+                    'colors': st.session_state.get('website_colors', []),
+                    'exported_at': datetime.now().isoformat()
+                }
+                brand_json = json.dumps(brand_export, indent=2)
+                safe_name = st.session_state.brand_profile['brand_name'].replace(' ', '_').lower()
+                st.download_button(
+                    "💾 Save",
+                    data=brand_json,
+                    file_name=f"{safe_name}_brand_project.json",
+                    mime="application/json",
+                    use_container_width=True
                 )
+        
+        if uploaded_brand:
+            try:
+                uploaded_filename = uploaded_brand.name if hasattr(uploaded_brand, 'name') else 'brand_project.json'
+                brand_data = json.loads(uploaded_brand.read().decode('utf-8'))
                 
-                if uploaded_brand:
-                    try:
-                        # Capture filename BEFORE reading (may be lost after read)
-                        uploaded_filename = uploaded_brand.name if hasattr(uploaded_brand, 'name') else 'brand_project.json'
-                        
-                        brand_data = json.loads(uploaded_brand.read().decode('utf-8'))
-                        
-                        # Clear cached widget keys for guidelines text areas
-                        # This ensures the new values are displayed after loading
-                        section_keys = [
-                            '01. Wordmark', '02. Submark', '03. Clearspace & Size', '04. Placement',
-                            '05. Media Icons', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette',
-                            '09. Secondary Palette', '10. Color Usage & Pairings', '11. Primary Typeface',
-                            '12. Secondary Typeface', '13. Type Style & Alignment', '14. Photography',
-                            '15. Iconography', '16. Motion', '17. Digital Applications', '18. Social Media',
-                            '19. Print Applications', '20. Voice & Messaging'
-                        ]
-                        for section_key in section_keys:
-                            widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
-                            if widget_key in st.session_state:
-                                del st.session_state[widget_key]
-                        
-                        # Load brand profile - ensure brand_name is always set
-                        if 'profile' in brand_data:
-                            st.session_state.brand_profile = brand_data['profile']
-                        else:
-                            # Create default profile if not present
-                            st.session_state.brand_profile = {
-                                'brand_name': '',
-                                'industry': '',
-                                'description': '',
-                                'target_audience': '',
-                                'website': ''
-                            }
-                        
-                        # Ensure brand_name is always set - required for app functionality
-                        if not st.session_state.brand_profile.get('brand_name'):
-                            # Extract from filename - handle various extensions
-                            import os
-                            base_name = os.path.splitext(uploaded_filename)[0]
-                            # Remove common suffixes
-                            for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines']:
-                                base_name = base_name.replace(suffix, '')
-                            # Convert underscores/hyphens to spaces and title case
-                            brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
-                            st.session_state.brand_profile['brand_name'] = brand_name if brand_name else 'Imported Brand'
-                        
-                        # Double-check brand_name is not empty
-                        if not st.session_state.brand_profile.get('brand_name'):
-                            st.session_state.brand_profile['brand_name'] = 'Imported Brand'
-                        
-                        # Load guidelines with 20-section mapping
-                        # Handle both nested 'guidelines' key and root-level guidelines
-                        if 'guidelines' in brand_data:
-                            imported = brand_data['guidelines']
-                        elif any(key.startswith('0') or 'Identity' in key or 'Color' in key for key in brand_data.keys()):
-                            # Guidelines are at root level
-                            imported = brand_data
-                        else:
-                            imported = {}
-                        
-                        if imported:
-                            new_guidelines = {
-                                '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
-                                '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
-                                '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
-                                '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
-                                '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
-                                '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
-                                '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
-                                '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
-                                '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
-                                '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
-                                '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
-                                '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
-                                '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
-                                '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
-                                '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
-                                '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
-                                '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
-                                '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
-                                '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
-                                '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
-                            }
-                            st.session_state.brand_guidelines = new_guidelines
-                        
-                        # Load analysis if present (always initialize)
-                        st.session_state.brand_analysis = brand_data.get('analysis', '')
-                        
-                        # Load colors (always initialize)
-                        st.session_state.website_colors = brand_data.get('colors', [])
-                        
-                        # Backfill all app state for full functionality
-                        # Load inspiration images
-                        if 'inspiration_images' in brand_data:
-                            st.session_state.inspiration_images = brand_data['inspiration_images']
-                        else:
-                            st.session_state.inspiration_images = []
-                        
-                        # Load inspiration text
-                        if 'inspiration_text' in brand_data:
-                            st.session_state.inspiration_text = brand_data['inspiration_text']
-                        else:
-                            st.session_state.inspiration_text = []
-                        
-                        # Load inspiration videos
-                        if 'inspiration_videos' in brand_data:
-                            st.session_state.inspiration_videos = brand_data['inspiration_videos']
-                        else:
-                            st.session_state.inspiration_videos = []
-                        
-                        # Load scraped brand data
-                        if 'scraped_brand_data' in brand_data:
-                            st.session_state.scraped_brand_data = brand_data['scraped_brand_data']
-                        else:
-                            st.session_state.scraped_brand_data = {}
-                        
-                        # Load sub-agent analysis reports (reset to empty if not present)
-                        st.session_state.text_analysis_report = brand_data.get('text_analysis_report', '')
-                        st.session_state.image_analysis_report = brand_data.get('image_analysis_report', '')
-                        st.session_state.video_analysis_report = brand_data.get('video_analysis_report', '')
-                        
-                        # Load evolution chat history
-                        if 'evolution_messages' in brand_data:
-                            st.session_state.evolution_messages = brand_data['evolution_messages']
-                        else:
-                            st.session_state.evolution_messages = []
-                        
-                        # Ensure uploaded_brand_images is initialized
-                        if 'uploaded_brand_images' in brand_data:
-                            st.session_state.uploaded_brand_images = brand_data['uploaded_brand_images']
-                        else:
-                            st.session_state.uploaded_brand_images = []
-                        
-                        st.success(f"✅ Loaded brand project: {brand_data.get('profile', {}).get('brand_name', 'Unknown')}")
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Error loading brand project: {str(e)}")
-            
-            with save_col:
-                st.markdown("**Save Current Brand**")
-                if st.session_state.brand_profile.get('brand_name'):
-                    # Include all app state for complete restore
-                    brand_export = {
-                        'profile': st.session_state.brand_profile,
-                        'guidelines': st.session_state.brand_guidelines,
-                        'analysis': st.session_state.get('brand_analysis', ''),
-                        'colors': st.session_state.get('website_colors', []),
-                        'inspiration_images': st.session_state.get('inspiration_images', []),
-                        'inspiration_text': st.session_state.get('inspiration_text', []),
-                        'inspiration_videos': st.session_state.get('inspiration_videos', []),
-                        'scraped_brand_data': st.session_state.get('scraped_brand_data', {}),
-                        'text_analysis_report': st.session_state.get('text_analysis_report', ''),
-                        'image_analysis_report': st.session_state.get('image_analysis_report', ''),
-                        'video_analysis_report': st.session_state.get('video_analysis_report', ''),
-                        'evolution_messages': st.session_state.get('evolution_messages', []),
-                        'uploaded_brand_images': st.session_state.get('uploaded_brand_images', []),
-                        'exported_at': datetime.now().isoformat()
-                    }
-                    
-                    brand_json = json.dumps(brand_export, indent=2)
-                    safe_name = st.session_state.brand_profile['brand_name'].replace(' ', '_').lower()
-                    
-                    st.download_button(
-                        "💾 Download Brand Project",
-                        data=brand_json,
-                        file_name=f"{safe_name}_brand_project.json",
-                        mime="application/json",
-                        use_container_width=True
-                    )
-                    st.caption("Saves complete brand state including all analysis and inspiration data")
+                section_keys = [
+                    '01. Wordmark', '02. Submark', '03. Clearspace & Size', '04. Placement',
+                    '05. Media Icons', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette',
+                    '09. Secondary Palette', '10. Color Usage & Pairings', '11. Primary Typeface',
+                    '12. Secondary Typeface', '13. Type Style & Alignment', '14. Photography',
+                    '15. Iconography', '16. Motion', '17. Digital Applications', '18. Social Media',
+                    '19. Print Applications', '20. Voice & Messaging'
+                ]
+                for section_key in section_keys:
+                    widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
+                    if widget_key in st.session_state:
+                        del st.session_state[widget_key]
+                
+                if 'profile' in brand_data:
+                    st.session_state.brand_profile = brand_data['profile']
                 else:
-                    st.info("Enter a brand name below to enable saving")
+                    st.session_state.brand_profile = {'brand_name': '', 'industry': '', 'description': '', 'target_audience': '', 'website': ''}
+                
+                if not st.session_state.brand_profile.get('brand_name'):
+                    import os
+                    base_name = os.path.splitext(uploaded_filename)[0]
+                    for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines']:
+                        base_name = base_name.replace(suffix, '')
+                    brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
+                    st.session_state.brand_profile['brand_name'] = brand_name if brand_name else 'Imported Brand'
+                
+                if 'guidelines' in brand_data:
+                    imported = brand_data['guidelines']
+                elif any(key.startswith('0') or 'Identity' in key or 'Color' in key for key in brand_data.keys()):
+                    imported = brand_data
+                else:
+                    imported = {}
+                
+                if imported:
+                    st.session_state.brand_guidelines = {
+                        '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
+                        '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
+                        '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
+                        '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
+                        '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
+                        '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
+                        '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
+                        '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
+                        '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
+                        '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
+                        '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
+                        '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
+                        '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
+                        '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
+                        '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
+                        '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
+                        '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
+                        '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
+                        '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
+                        '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                    }
+                
+                st.session_state.brand_analysis = brand_data.get('analysis', '')
+                st.session_state.website_colors = brand_data.get('colors', [])
+                st.session_state.inspiration_images = brand_data.get('inspiration_images', [])
+                st.session_state.inspiration_videos = brand_data.get('inspiration_videos', [])
+                st.session_state.evolution_messages = brand_data.get('evolution_messages', [])
+                st.session_state.uploaded_brand_images = brand_data.get('uploaded_brand_images', [])
+                
+                st.success(f"✅ Loaded: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Error loading: {str(e)}")
         
         # Brand info form
         col1, col2 = st.columns(2)
@@ -4356,7 +4072,7 @@ Most brand projects work great with manually uploaded assets!
                                 summary_parts.append("brand description")
                             
                             if summary_parts:
-                                st.success(f"Extracted: {', '.join(summary_parts)} from your website! You can now go to the Analyze tab.")
+                                st.success(f"Extracted: {', '.join(summary_parts)} from your website! Scroll down to analyze your brand.")
                             else:
                                 st.info("Website scraped but no extractable assets found.")
                             
@@ -5113,7 +4829,7 @@ Most brand projects work great with manually uploaded assets!
                                 'name': file.name
                             })
                     
-                    st.success(f"Brand profile saved for '{brand_name}'! Go to the Analyze tab to analyze your brand.")
+                    st.success(f"Brand profile saved for '{brand_name}'! Scroll down to analyze your brand.")
                     st.rerun()
         
         with col2:
@@ -5131,8 +4847,8 @@ Most brand projects work great with manually uploaded assets!
                 st.session_state.inspiration_video_analysis = {}
                 st.rerun()
     
-    # TAB 2: Analyze Brand
-    with tab2:
+        # ANALYZE SECTION (within Brand tab)
+        st.markdown("---")
         st.markdown("### Analyze Brand")
         st.markdown('<p style="color: #94a3b8;">AI will analyze your brand and create an initial profile with guidelines</p>', unsafe_allow_html=True)
         
@@ -5399,8 +5115,8 @@ Be specific and actionable in your recommendations.
                         st.session_state.brand_analysis = ""
                         st.rerun()
     
-    # TAB 3: Guidelines (View & Edit)
-    with tab3:
+    # TAB 2: Guidelines
+    with tab2:
         st.markdown("### Brand Guidelines")
         st.markdown('<p style="color: #94a3b8;">View and refine your auto-generated brand guidelines</p>', unsafe_allow_html=True)
         
@@ -5769,8 +5485,8 @@ Be specific and actionable in your recommendations.
                         else:
                             st.warning("Enter a name first.")
     
-    # TAB 4: Evolve (Brand Evolution Chat)
-    with tab4:
+    # TAB 3: Chat (Brand Evolution)
+    with tab3:
         st.markdown("### Evolve Your Brand")
         st.markdown('<p style="color: #94a3b8;">Chat with AI to morph, refine, and improve your brand identity</p>', unsafe_allow_html=True)
         
@@ -5778,7 +5494,7 @@ Be specific and actionable in your recommendations.
         if not st.session_state.brand_profile.get('brand_name'):
             st.warning("Set up your brand first in the Brand Setup tab to start evolving it.")
         elif not st.session_state.brand_analysis:
-            st.info("Analyze your brand first in the Analyze tab. The AI needs to understand your current brand before suggesting improvements.")
+            st.info("Analyze your brand first in the Brand tab. The AI needs to understand your current brand before suggesting improvements.")
         else:
             brand_name = st.session_state.brand_profile['brand_name']
             
@@ -6029,137 +5745,6 @@ Provide the updated guidelines in the same format as the current guidelines, inc
                         st.session_state.chat_history = []
                         st.rerun()
     
-    # TAB 5: Teams
-    with tab5:
-        st.markdown("### Team Collaboration")
-        st.markdown('<p style="color: #94a3b8;">Work together with your team on brand guidelines</p>', unsafe_allow_html=True)
-        
-        if not st.session_state.get('current_user'):
-            st.warning("Please sign in to use team features.")
-            render_email_login(location="teams")
-        else:
-            # Get user's teams
-            user_teams = list_user_teams(db_engine) if db_engine else []
-            
-            # Create Team Section
-            st.markdown("#### Create a New Team")
-            with st.form("create_team_form"):
-                new_team_name = st.text_input("Team Name", placeholder="e.g., Marketing Team")
-                create_submitted = st.form_submit_button("Create Team", use_container_width=True)
-                
-                if create_submitted and new_team_name:
-                    team_id = create_team(db_engine, new_team_name)
-                    if team_id:
-                        st.success(f"Team '{new_team_name}' created!")
-                        st.rerun()
-            
-            st.markdown("---")
-            
-            # Your Teams Section
-            st.markdown("#### Your Teams")
-            
-            if not user_teams:
-                st.info("You're not part of any teams yet. Create one above!")
-            else:
-                for team in user_teams:
-                    with st.expander(f"{'👑' if team['role'] == 'owner' else '👤'} {team['name']} ({team['role'].capitalize()})"):
-                        team_id = team['id']
-                        members = get_team_members(db_engine, team_id)
-                        
-                        # Show team members
-                        st.markdown("**Team Members:**")
-                        for member in members:
-                            role_icon = "👑" if member['role'] == 'owner' else "👤"
-                            st.markdown(f"- {role_icon} {member['name']} ({member['role']})")
-                        
-                        # Add member (owner only)
-                        if team['role'] == 'owner':
-                            st.markdown("---")
-                            st.markdown("**Add Team Member:**")
-                            col1, col2 = st.columns([3, 1])
-                            with col1:
-                                new_member_id = st.text_input(
-                                    "Member's Replit User ID",
-                                    placeholder="Enter their Replit user ID",
-                                    key=f"new_member_{team_id}"
-                                )
-                                new_member_name = st.text_input(
-                                    "Member's Name (optional)",
-                                    placeholder="Their display name",
-                                    key=f"new_member_name_{team_id}"
-                                )
-                            with col2:
-                                if st.button("Add", key=f"add_member_{team_id}", use_container_width=True):
-                                    if new_member_id:
-                                        if add_team_member(db_engine, team_id, new_member_id, new_member_name):
-                                            st.success(f"Added member!")
-                                            st.rerun()
-                                    else:
-                                        st.warning("Enter a user ID")
-                            
-                            # Remove member buttons
-                            if len(members) > 1:
-                                st.markdown("**Remove Member:**")
-                                for member in members:
-                                    if member['role'] != 'owner':
-                                        if st.button(f"Remove {member['name']}", key=f"remove_{team_id}_{member['user_id']}"):
-                                            if remove_team_member(db_engine, team_id, member['user_id']):
-                                                st.success(f"Removed {member['name']}")
-                                                st.rerun()
-                            
-                            # Delete team button
-                            st.markdown("---")
-                            if st.button("🗑️ Delete Team", key=f"delete_team_{team_id}", type="secondary"):
-                                if delete_team(db_engine, team_id):
-                                    st.success("Team deleted")
-                                    st.rerun()
-                        
-                        # Team Brand Guidelines
-                        st.markdown("---")
-                        st.markdown("**Team Brand Guidelines:**")
-                        team_guidelines = load_team_brand_guidelines(db_engine, team_id)
-                        
-                        if team_guidelines:
-                            for guideline in team_guidelines:
-                                col1, col2, col3 = st.columns([3, 1, 1])
-                                with col1:
-                                    st.markdown(f"**{guideline['name']}** by {guideline.get('creator_name', 'Unknown')}")
-                                with col2:
-                                    if st.button("Load", key=f"load_tg_{guideline['id']}"):
-                                        st.session_state.brand_guidelines = guideline['guidelines']
-                                        if guideline.get('brand_info'):
-                                            st.session_state.brand_profile = guideline['brand_info']
-                                        st.success(f"Loaded '{guideline['name']}'")
-                                        st.rerun()
-                        else:
-                            st.caption("No team guidelines saved yet.")
-                        
-                        # Save current guidelines to team
-                        if st.session_state.brand_guidelines and any(st.session_state.brand_guidelines.values()):
-                            st.markdown("**Save Current Guidelines to Team:**")
-                            col1, col2 = st.columns([3, 1])
-                            with col1:
-                                save_name = st.text_input(
-                                    "Name",
-                                    placeholder="e.g., Brand Guidelines v1",
-                                    key=f"save_team_guideline_{team_id}"
-                                )
-                            with col2:
-                                if st.button("Save", key=f"save_tg_{team_id}", use_container_width=True):
-                                    if save_name:
-                                        current_guidelines = {
-                                            'Brand Colors': st.session_state.brand_guidelines.get('Brand Colors', ''),
-                                            'Typography': st.session_state.brand_guidelines.get('Typography', ''),
-                                            'Tone & Voice': st.session_state.brand_guidelines.get('Tone & Voice', ''),
-                                            'Visual Style': st.session_state.brand_guidelines.get('Visual Style', ''),
-                                            'Logo Usage': st.session_state.brand_guidelines.get('Logo Usage', ''),
-                                            'Other Guidelines': st.session_state.brand_guidelines.get('Other Guidelines', '')
-                                        }
-                                        if save_brand_guidelines_to_team(db_engine, save_name, current_guidelines, team_id):
-                                            st.success(f"Saved to team!")
-                                            st.rerun()
-                                    else:
-                                        st.warning("Enter a name first")
 
 if __name__ == "__main__":
     main()
