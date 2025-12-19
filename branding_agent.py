@@ -3894,6 +3894,94 @@ def main():
         st.markdown("### Brand Setup")
         st.markdown('<p style="color: #94a3b8;">Enter your brand information and upload visual assets for analysis</p>', unsafe_allow_html=True)
         
+        # Load/Save Brand Project section
+        with st.expander("📂 Load or Save Brand Project", expanded=False):
+            st.markdown('<p style="color: #94a3b8;">Upload a previously saved brand project or save your current work</p>', unsafe_allow_html=True)
+            
+            load_col, save_col = st.columns(2)
+            
+            with load_col:
+                st.markdown("**Load Brand Project**")
+                uploaded_brand = st.file_uploader(
+                    "Upload brand project file (JSON)",
+                    type=['json'],
+                    key="brand_project_upload",
+                    help="Load a previously exported brand project including profile and guidelines"
+                )
+                
+                if uploaded_brand:
+                    try:
+                        brand_data = json.loads(uploaded_brand.read().decode('utf-8'))
+                        
+                        # Load brand profile
+                        if 'profile' in brand_data:
+                            st.session_state.brand_profile = brand_data['profile']
+                        
+                        # Load guidelines with 20-section mapping
+                        if 'guidelines' in brand_data:
+                            imported = brand_data['guidelines']
+                            new_guidelines = {
+                                '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
+                                '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
+                                '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
+                                '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
+                                '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
+                                '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
+                                '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
+                                '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
+                                '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
+                                '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
+                                '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
+                                '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
+                                '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
+                                '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
+                                '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
+                                '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
+                                '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
+                                '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
+                                '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
+                                '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                            }
+                            st.session_state.brand_guidelines = new_guidelines
+                        
+                        # Load analysis if present
+                        if 'analysis' in brand_data:
+                            st.session_state.brand_analysis = brand_data['analysis']
+                        
+                        # Load colors if present
+                        if 'colors' in brand_data:
+                            st.session_state.website_colors = brand_data['colors']
+                        
+                        st.success(f"✅ Loaded brand project: {brand_data.get('profile', {}).get('brand_name', 'Unknown')}")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error loading brand project: {str(e)}")
+            
+            with save_col:
+                st.markdown("**Save Current Brand**")
+                if st.session_state.brand_profile.get('brand_name'):
+                    brand_export = {
+                        'profile': st.session_state.brand_profile,
+                        'guidelines': st.session_state.brand_guidelines,
+                        'analysis': st.session_state.get('brand_analysis', ''),
+                        'colors': st.session_state.get('website_colors', []),
+                        'exported_at': datetime.now().isoformat()
+                    }
+                    
+                    brand_json = json.dumps(brand_export, indent=2)
+                    safe_name = st.session_state.brand_profile['brand_name'].replace(' ', '_').lower()
+                    
+                    st.download_button(
+                        "💾 Download Brand Project",
+                        data=brand_json,
+                        file_name=f"{safe_name}_brand_project.json",
+                        mime="application/json",
+                        use_container_width=True
+                    )
+                    st.caption("Downloads your brand profile, guidelines, and analysis as a JSON file")
+                else:
+                    st.info("Enter a brand name below to enable saving")
+        
         # Brand info form
         col1, col2 = st.columns(2)
         

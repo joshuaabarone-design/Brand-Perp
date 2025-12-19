@@ -20,6 +20,19 @@ This project is an AI-powered branding and marketing consultation platform. **Br
 - **Guidelines Export**: Export as Markdown or Text files
 - **Database Persistence**: Save guidelines to Supabase
 
+**Dec 19, 2025 Updates**:
+- **Load/Save Brand Projects**: Upload previously worked-on brands or save current work
+  - Load: Upload JSON file to restore brand profile, guidelines, analysis, and colors
+  - Save: Download complete brand project as JSON for later use
+  - Supports both new 20-section format and legacy 6-section format with fallbacks
+- **Professional 20-Section Guidelines**: Export now includes all 20 sections organized by category
+  - Section 01: The Identity (Wordmark, Submark, Clearspace, Placement, Media Icons, Incorrect Usage)
+  - Section 02: Color (Overview, Primary Palette, Secondary Palette, Usage & Pairings)
+  - Section 03: Typography (Primary, Secondary, Style & Alignment)
+  - Section 04: Visual Elements (Photography, Iconography, Motion)
+  - Section 05: Applications (Digital, Social Media, Print, Voice & Messaging)
+- **Improved Export**: Markdown and Text exports now include all 20 sections with proper headers
+
 **Dec 15, 2025 Updates**:
 - **AI Provider Selection**: Choose between Gemini (Google) or Grok (xAI) for text/chat features
   - Gemini models: gemini-2.5-flash (default), gemini-2.5-pro, gemini-2.0-flash, gemini-2.0-flash-lite, gemini-1.5-pro, gemini-1.5-flash, gemini-1.5-flash-8b
