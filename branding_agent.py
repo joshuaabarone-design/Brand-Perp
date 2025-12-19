@@ -4908,46 +4908,58 @@ Be specific and actionable in your recommendations.
                         if uploaded_guidelines.name.endswith('.json'):
                             imported = json.loads(content)
                             if isinstance(imported, dict):
-                                st.session_state.brand_guidelines = {
-                                    'Brand Colors': imported.get('Brand Colors', imported.get('brand_colors', imported.get('colors', ''))),
-                                    'Typography': imported.get('Typography', imported.get('typography', imported.get('fonts', ''))),
-                                    'Tone & Voice': imported.get('Tone & Voice', imported.get('tone_voice', imported.get('voice', ''))),
-                                    'Visual Style': imported.get('Visual Style', imported.get('visual_style', imported.get('style', ''))),
-                                    'Logo Usage': imported.get('Logo Usage', imported.get('logo_usage', imported.get('logo', ''))),
-                                    'Other Guidelines': imported.get('Other Guidelines', imported.get('other', ''))
+                                # Map to 20-section format, checking both new and legacy keys
+                                new_guidelines = {
+                                    # Section 01: Identity
+                                    '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
+                                    '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
+                                    '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
+                                    '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
+                                    '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
+                                    '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
+                                    # Section 02: Color
+                                    '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
+                                    '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
+                                    '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
+                                    '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
+                                    # Section 03: Typography
+                                    '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
+                                    '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
+                                    '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
+                                    # Section 04: Visual Elements
+                                    '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
+                                    '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
+                                    '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
+                                    # Section 05: Applications
+                                    '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
+                                    '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
+                                    '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
+                                    '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
                                 }
+                                st.session_state.brand_guidelines = new_guidelines
                                 st.success("Guidelines imported from JSON!")
                                 st.rerun()
                         else:
-                            st.session_state.brand_guidelines['Other Guidelines'] = content
-                            st.success("Guidelines imported! Content added to 'Other Guidelines'. You can copy/paste sections to the appropriate fields.")
+                            # For text/md files, add to Voice & Messaging section
+                            st.session_state.brand_guidelines['20. Voice & Messaging'] = content
+                            st.success("Guidelines imported! Content added to 'Voice & Messaging'. You can redistribute to other sections as needed.")
                             st.rerun()
                     except Exception as e:
                         st.error(f"Error reading file: {str(e)}")
             
             with import_tab2:
-                col1, col2 = st.columns(2)
-                with col1:
-                    paste_colors = st.text_area("Brand Colors", placeholder="Paste your brand colors...", height=100, key="paste_colors")
-                    paste_typography = st.text_area("Typography", placeholder="Paste typography guidelines...", height=100, key="paste_typography")
-                    paste_tone = st.text_area("Tone & Voice", placeholder="Paste tone & voice...", height=100, key="paste_tone")
-                with col2:
-                    paste_visual = st.text_area("Visual Style", placeholder="Paste visual style...", height=100, key="paste_visual")
-                    paste_logo = st.text_area("Logo Usage", placeholder="Paste logo usage...", height=100, key="paste_logo")
-                    paste_other = st.text_area("Other Guidelines", placeholder="Paste other guidelines...", height=100, key="paste_other")
+                st.markdown("**Paste your existing guidelines below. Content will be imported for review and editing.**")
+                paste_content = st.text_area(
+                    "Paste Complete Guidelines",
+                    placeholder="Paste your existing brand guidelines here. Content will be imported to the Voice & Messaging section, then you can copy/paste to redistribute across the 20 sections.",
+                    height=300,
+                    key="paste_full_guidelines"
+                )
                 
                 if st.button("📥 Import Pasted Guidelines", type="primary", use_container_width=True):
-                    has_content = any([paste_colors, paste_typography, paste_tone, paste_visual, paste_logo, paste_other])
-                    if has_content:
-                        st.session_state.brand_guidelines = {
-                            'Brand Colors': paste_colors or st.session_state.brand_guidelines.get('Brand Colors', ''),
-                            'Typography': paste_typography or st.session_state.brand_guidelines.get('Typography', ''),
-                            'Tone & Voice': paste_tone or st.session_state.brand_guidelines.get('Tone & Voice', ''),
-                            'Visual Style': paste_visual or st.session_state.brand_guidelines.get('Visual Style', ''),
-                            'Logo Usage': paste_logo or st.session_state.brand_guidelines.get('Logo Usage', ''),
-                            'Other Guidelines': paste_other or st.session_state.brand_guidelines.get('Other Guidelines', '')
-                        }
-                        st.success("Guidelines imported successfully!")
+                    if paste_content.strip():
+                        st.session_state.brand_guidelines['20. Voice & Messaging'] = paste_content
+                        st.success("Guidelines imported to 'Voice & Messaging'! Expand each section above to copy/paste content to the appropriate places.")
                         st.rerun()
                     else:
                         st.warning("Please paste some content first.")
@@ -5014,54 +5026,64 @@ Be specific and actionable in your recommendations.
             if st.session_state.brand_profile.get('brand_name'):
                 st.markdown(f"**Guidelines for:** {st.session_state.brand_profile['brand_name']}")
             
-            # Guidelines editor
-            col1, col2 = st.columns(2)
+            # Define 20-section structure organized by category
+            guideline_sections = {
+                "01 THE IDENTITY": [
+                    ("01. Wordmark", "Primary wordmark design, colorways, reversed versions, usage guidelines"),
+                    ("02. Submark", "Secondary/alternate mark for small applications, favicons, avatars"),
+                    ("03. Clearspace & Size", "Minimum clear space around logo, minimum sizes for digital and print"),
+                    ("04. Placement", "Logo placement positions, alignment rules, hierarchy"),
+                    ("05. Media Icons", "Social media avatars, favicons, app icon specifications"),
+                    ("06. Incorrect Usage", "Logo don'ts - what to avoid when using the identity"),
+                ],
+                "02 COLOR": [
+                    ("07. Color Overview", "Color philosophy, palette mood, psychology and usage"),
+                    ("08. Primary Palette", "Core brand colors with HEX, RGB, CMYK, Pantone codes"),
+                    ("09. Secondary Palette", "Supporting accent colors with full color codes"),
+                    ("10. Color Usage & Pairings", "Color ratios, approved pairings, accessibility notes"),
+                ],
+                "03 TYPOGRAPHY": [
+                    ("11. Primary Typeface", "Main font family, weights, licensing, fallbacks"),
+                    ("12. Secondary Typeface", "Supporting typeface, pairing rules"),
+                    ("13. Type Style & Alignment", "Heading/body sizes, line heights, alignment rules"),
+                ],
+                "04 VISUAL ELEMENTS": [
+                    ("14. Photography", "Photography art direction, lighting, color treatment, composition"),
+                    ("15. Iconography", "Icon style, stroke weight, grid system, color usage"),
+                    ("16. Motion", "Animation principles, transitions, easing, video standards"),
+                ],
+                "05 APPLICATIONS": [
+                    ("17. Digital Applications", "Website, UI components, responsive breakpoints"),
+                    ("18. Social Media", "Platform specs, templates, hashtag strategy"),
+                    ("19. Print Applications", "Business cards, letterhead, signage, packaging"),
+                    ("20. Voice & Messaging", "Brand voice, tone, messaging framework, sample copy"),
+                ]
+            }
             
-            with col1:
-                brand_colors = st.text_area(
-                    "Brand Colors",
-                    value=st.session_state.brand_guidelines.get('Brand Colors', ''),
-                    placeholder="e.g., Primary: #0066CC (Blue), Secondary: #FF6B35",
-                    height=250,
-                    key="guidelines_colors"
-                )
-                typography = st.text_area(
-                    "Typography",
-                    value=st.session_state.brand_guidelines.get('Typography', ''),
-                    placeholder="e.g., Headings: Montserrat Bold",
-                    height=250,
-                    key="guidelines_typography"
-                )
-                tone_voice = st.text_area(
-                    "Tone & Voice",
-                    value=st.session_state.brand_guidelines.get('Tone & Voice', ''),
-                    placeholder="e.g., Professional yet approachable",
-                    height=250,
-                    key="guidelines_tone"
-                )
+            # Store all section values for saving
+            section_values = {}
             
-            with col2:
-                visual_style = st.text_area(
-                    "Visual Style",
-                    value=st.session_state.brand_guidelines.get('Visual Style', ''),
-                    placeholder="e.g., Minimalist design, clean lines",
-                    height=250,
-                    key="guidelines_visual"
-                )
-                logo_usage = st.text_area(
-                    "Logo Usage",
-                    value=st.session_state.brand_guidelines.get('Logo Usage', ''),
-                    placeholder="e.g., Minimum size 40px, clear space required",
-                    height=250,
-                    key="guidelines_logo"
-                )
-                other_guidelines = st.text_area(
-                    "Other Guidelines",
-                    value=st.session_state.brand_guidelines.get('Other Guidelines', ''),
-                    placeholder="e.g., Photography style, iconography",
-                    height=250,
-                    key="guidelines_other"
-                )
+            # Render each category with expandable sections
+            for category, sections in guideline_sections.items():
+                st.markdown(f"""
+                <div style="background: linear-gradient(90deg, rgba(99,102,241,0.2) 0%, transparent 100%); 
+                            padding: 0.75rem 1rem; border-radius: 8px; margin: 1.5rem 0 1rem 0;
+                            border-left: 4px solid #6366f1;">
+                    <h3 style="margin: 0; color: #e2e8f0; font-size: 1.1rem;">SECTION {category}</h3>
+                </div>
+                """, unsafe_allow_html=True)
+                
+                # Display sections in this category
+                for section_key, placeholder in sections:
+                    with st.expander(f"📋 {section_key}", expanded=False):
+                        section_values[section_key] = st.text_area(
+                            section_key,
+                            value=st.session_state.brand_guidelines.get(section_key, ''),
+                            placeholder=placeholder,
+                            height=300,
+                            key=f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}",
+                            label_visibility="collapsed"
+                        )
             
             st.markdown("---")
             
@@ -5070,25 +5092,11 @@ Be specific and actionable in your recommendations.
             
             with col1:
                 if st.button("💾 Save Changes", type="primary", use_container_width=True):
-                    st.session_state.brand_guidelines = {
-                        'Brand Colors': brand_colors,
-                        'Typography': typography,
-                        'Tone & Voice': tone_voice,
-                        'Visual Style': visual_style,
-                        'Logo Usage': logo_usage,
-                        'Other Guidelines': other_guidelines
-                    }
+                    st.session_state.brand_guidelines = section_values
                     st.success("Guidelines saved!")
             
             with col2:
-                current_guidelines_for_export = {
-                    'Brand Colors': brand_colors,
-                    'Typography': typography,
-                    'Tone & Voice': tone_voice,
-                    'Visual Style': visual_style,
-                    'Logo Usage': logo_usage,
-                    'Other Guidelines': other_guidelines
-                }
+                current_guidelines_for_export = section_values
                 brand_name_for_export = st.session_state.brand_profile.get('brand_name', 'Your Brand')
                 template_for_export = st.session_state.get('output_template', '')
                 
