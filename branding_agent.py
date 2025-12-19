@@ -4337,6 +4337,13 @@ Most brand projects work great with manually uploaded assets!
                 brand_names = [name.strip() for name in brand_search_input.split('\n') if name.strip()]
                 
                 if brand_names:
+                    # Always update brand profile with the first brand name for analysis
+                    st.session_state.brand_profile['brand_name'] = brand_names[0]
+                    if not st.session_state.brand_profile.get('industry'):
+                        st.session_state.brand_profile['industry'] = 'Brand Inspiration'
+                    # Store all searched brands for reference
+                    st.session_state.brand_profile['description'] = f"Brand inspiration analysis for: {', '.join(brand_names)}"
+                    
                     progress_bar = st.progress(0)
                     status_text = st.empty()
                     total_images = 0
@@ -4398,6 +4405,69 @@ Most brand projects work great with manually uploaded assets!
                         st.success(f"Found {total_images} images from {len(all_urls_found)} websites!")
                     else:
                         st.warning("No images found. Try different brand names.")
+                    
+                    # Run sub-agent analysis on ALL scraped brand data
+                    if st.session_state.scraped_brand_data and gemini_client:
+                        # Aggregate text from ALL scraped brands
+                        all_brand_text = {
+                            'headlines': [],
+                            'taglines': [],
+                            'key_messaging': [],
+                            'calls_to_action': [],
+                            'value_propositions': []
+                        }
+                        
+                        all_sources = []
+                        for scraped in st.session_state.scraped_brand_data:
+                            brand_text = scraped.get('brand_text', {})
+                            for key in all_brand_text:
+                                all_brand_text[key].extend(brand_text.get(key, []))
+                            source_name = scraped.get('brand_elements', {}).get('title', scraped.get('url', 'Unknown'))
+                            if source_name:
+                                all_sources.append(source_name)
+                        
+                        inspiration_source = ", ".join(all_sources) if all_sources else "Multiple Brands"
+                        has_text = any(len(v) > 0 for v in all_brand_text.values())
+                        
+                        # Text analysis for ALL brands
+                        if has_text:
+                            with st.spinner(f"🤖 Analyzing text from {len(all_sources)} brand(s)..."):
+                                storage_client = st.session_state.get('storage_client')
+                                text_analysis = analyze_brand_text_with_subagent(
+                                    gemini_client, 
+                                    all_brand_text, 
+                                    inspiration_source,
+                                    storage_client
+                                )
+                                if text_analysis.get('analysis'):
+                                    st.session_state.inspiration_text_analysis = text_analysis
+                        
+                        # Image analysis for ALL images
+                        if st.session_state.inspiration_images:
+                            with st.spinner(f"📸 Analyzing {len(st.session_state.inspiration_images)} images from all brands..."):
+                                storage_client = st.session_state.get('storage_client')
+                                image_analysis = analyze_brand_images_with_subagent(
+                                    gemini_client,
+                                    st.session_state.inspiration_images,
+                                    inspiration_source,
+                                    storage_client
+                                )
+                                if image_analysis.get('analysis'):
+                                    st.session_state.inspiration_image_analysis = image_analysis
+                        
+                        # Video analysis for ALL videos
+                        if st.session_state.inspiration_videos:
+                            with st.spinner(f"🎬 Analyzing {len(st.session_state.inspiration_videos)} videos from all brands..."):
+                                storage_client = st.session_state.get('storage_client')
+                                video_analysis = analyze_brand_videos_with_subagent(
+                                    gemini_client,
+                                    st.session_state.inspiration_videos,
+                                    inspiration_source,
+                                    storage_client
+                                )
+                                if video_analysis.get('analysis'):
+                                    st.session_state.inspiration_video_analysis = video_analysis
+                    
                     st.rerun()
         
         else:  # Enter URLs method
