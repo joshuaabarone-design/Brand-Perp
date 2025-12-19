@@ -1447,118 +1447,108 @@ Provide specific, visual details about the brand's identity."""
         return None
 
 def generate_guidelines_export(guidelines: Dict[str, Any], format_type: str = "markdown", template: str = None, brand_name: str = None) -> str:
-    """Generate exportable brand guidelines content"""
+    """Generate exportable brand guidelines content with 20-section professional format"""
     timestamp = datetime.now().strftime("%Y-%m-%d")
+    brand = brand_name or 'Your Brand'
     
-    # If a custom template is provided, use it
+    # Define 20-section structure with categories
+    section_structure = {
+        "SECTION 01: THE IDENTITY": [
+            ("01. Wordmark", "Identity_Wordmark"),
+            ("02. Submark", "Identity_Submark"),
+            ("03. Clearspace & Size", "Identity_Clearspace_Size"),
+            ("04. Placement", "Identity_Placement"),
+            ("05. Media Icons", "Identity_Media_Icons"),
+            ("06. Incorrect Usage", "Identity_Incorrect_Usage"),
+        ],
+        "SECTION 02: COLOR": [
+            ("07. Color Overview", "Color_Overview"),
+            ("08. Primary Palette", "Color_Primary_Palette"),
+            ("09. Secondary Palette", "Color_Secondary_Palette"),
+            ("10. Color Usage & Pairings", "Color_Usage_Pairings"),
+        ],
+        "SECTION 03: TYPOGRAPHY": [
+            ("11. Primary Typeface", "Typography_Primary"),
+            ("12. Secondary Typeface", "Typography_Secondary"),
+            ("13. Type Style & Alignment", "Typography_Style_Alignment"),
+        ],
+        "SECTION 04: VISUAL ELEMENTS": [
+            ("14. Photography", "Visual_Photography"),
+            ("15. Iconography", "Visual_Iconography"),
+            ("16. Motion", "Visual_Motion"),
+        ],
+        "SECTION 05: APPLICATIONS": [
+            ("17. Digital Applications", "Applications_Digital"),
+            ("18. Social Media", "Applications_Social"),
+            ("19. Print Applications", "Applications_Print"),
+            ("20. Voice & Messaging", "Messaging_Voice"),
+        ]
+    }
+    
+    # Helper to get section value with fallbacks
+    def get_section_value(section_name, legacy_key):
+        value = guidelines.get(section_name, '')
+        if not value or not str(value).strip():
+            value = guidelines.get(legacy_key, '')
+        if not value or not str(value).strip():
+            value = 'Not specified'
+        return str(value)
+    
+    # If a custom template is provided, use it with new placeholders
     if template and template.strip():
         content = template
-        # Replace placeholders with actual content
         replacements = {
-            '{brand_name}': brand_name or 'Your Brand',
-            '{BRAND_NAME}': brand_name or 'Your Brand',
+            '{brand_name}': brand,
+            '{BRAND_NAME}': brand,
             '{date}': timestamp,
             '{DATE}': timestamp,
-            '{brand_colors}': guidelines.get('Brand Colors', 'Not specified'),
-            '{BRAND_COLORS}': guidelines.get('Brand Colors', 'Not specified'),
-            '{typography}': guidelines.get('Typography', 'Not specified'),
-            '{TYPOGRAPHY}': guidelines.get('Typography', 'Not specified'),
-            '{tone_voice}': guidelines.get('Tone & Voice', 'Not specified'),
-            '{TONE_VOICE}': guidelines.get('Tone & Voice', 'Not specified'),
-            '{visual_style}': guidelines.get('Visual Style', 'Not specified'),
-            '{VISUAL_STYLE}': guidelines.get('Visual Style', 'Not specified'),
-            '{logo_usage}': guidelines.get('Logo Usage', 'Not specified'),
-            '{LOGO_USAGE}': guidelines.get('Logo Usage', 'Not specified'),
-            '{other_guidelines}': guidelines.get('Other Guidelines', 'Not specified'),
-            '{OTHER_GUIDELINES}': guidelines.get('Other Guidelines', 'Not specified'),
-            '[Brand Colors]': guidelines.get('Brand Colors', 'Not specified'),
-            '[Typography]': guidelines.get('Typography', 'Not specified'),
-            '[Tone & Voice]': guidelines.get('Tone & Voice', 'Not specified'),
-            '[Visual Style]': guidelines.get('Visual Style', 'Not specified'),
-            '[Logo Usage]': guidelines.get('Logo Usage', 'Not specified'),
-            '[Other Guidelines]': guidelines.get('Other Guidelines', 'Not specified'),
         }
+        # Add all 20 section placeholders (both new and legacy key formats)
+        for category, sections in section_structure.items():
+            for section_name, legacy_key in sections:
+                value = get_section_value(section_name, legacy_key)
+                # New section name format: {01_Wordmark}
+                safe_key = section_name.replace('.', '').replace(' ', '_').replace('&', 'and')
+                replacements[f'{{{safe_key}}}'] = value
+                replacements[f'[{section_name}]'] = value
+                # Legacy key format: {Identity_Wordmark}
+                replacements[f'{{{legacy_key}}}'] = value
+                replacements[f'[{legacy_key}]'] = value
+        
         for placeholder, value in replacements.items():
-            content = content.replace(placeholder, value)
+            content = content.replace(placeholder, str(value))
         return content
     
-    # Default formats
+    # Default formats with 20 sections - always include all sections
     if format_type == "markdown":
-        content = f"""# Brand Guidelines
+        content = f"""# {brand} Brand Guidelines
 Generated by Brand Forge AI on {timestamp}
 
 ---
 
-## Brand Colors
-{guidelines.get('Brand Colors', 'Not specified')}
-
----
-
-## Typography
-{guidelines.get('Typography', 'Not specified')}
-
----
-
-## Tone & Voice
-{guidelines.get('Tone & Voice', 'Not specified')}
-
----
-
-## Visual Style
-{guidelines.get('Visual Style', 'Not specified')}
-
----
-
-## Logo Usage
-{guidelines.get('Logo Usage', 'Not specified')}
-
----
-
-## Other Guidelines
-{guidelines.get('Other Guidelines', 'Not specified')}
-
----
-
-*Generated with Brand Forge AI - Your AI Branding Partner*
 """
-    else:
-        content = f"""BRAND GUIDELINES
+        for category, sections in section_structure.items():
+            content += f"## {category}\n\n"
+            for section_name, legacy_key in sections:
+                value = get_section_value(section_name, legacy_key)
+                content += f"### {section_name}\n\n{value}\n\n---\n\n"
+        
+        content += "\n*Generated with Brand Forge AI - Your AI Branding Partner*\n"
+    
+    else:  # text format
+        content = f"""{brand.upper()} BRAND GUIDELINES
 Generated by Brand Forge AI on {timestamp}
 
-=====================================
+================================================================================
 
-BRAND COLORS
-{guidelines.get('Brand Colors', 'Not specified')}
-
-=====================================
-
-TYPOGRAPHY
-{guidelines.get('Typography', 'Not specified')}
-
-=====================================
-
-TONE & VOICE
-{guidelines.get('Tone & Voice', 'Not specified')}
-
-=====================================
-
-VISUAL STYLE
-{guidelines.get('Visual Style', 'Not specified')}
-
-=====================================
-
-LOGO USAGE
-{guidelines.get('Logo Usage', 'Not specified')}
-
-=====================================
-
-OTHER GUIDELINES
-{guidelines.get('Other Guidelines', 'Not specified')}
-
-=====================================
-
-Generated with Brand Forge AI - Your AI Branding Partner
 """
+        for category, sections in section_structure.items():
+            content += f"\n{'='*80}\n{category}\n{'='*80}\n\n"
+            for section_name, legacy_key in sections:
+                value = get_section_value(section_name, legacy_key)
+                content += f"{section_name.upper()}\n{'-'*40}\n\n{value}\n\n"
+        
+        content += f"\n{'='*80}\nGenerated with Brand Forge AI - Your AI Branding Partner\n"
     
     return content
 
