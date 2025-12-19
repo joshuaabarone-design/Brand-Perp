@@ -5037,7 +5037,7 @@ Most brand projects work great with manually uploaded assets!
                 )
             with col2:
                 num_images = len(st.session_state.uploaded_brand_images)
-                if num_images > 0:
+                if num_images > 1:
                     max_images = min(num_images, 15)
                     images_to_analyze = st.slider(
                         "Images to Analyze",
@@ -5046,6 +5046,9 @@ Most brand projects work great with manually uploaded assets!
                         value=min(max_images, 10),
                         help="More images = more thorough analysis but takes longer"
                     )
+                elif num_images == 1:
+                    st.info("1 image available for analysis")
+                    images_to_analyze = 1
                 else:
                     images_to_analyze = 0
             
