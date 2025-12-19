@@ -3879,167 +3879,170 @@ def main():
                 )
         
         if uploaded_brand:
-            try:
-                uploaded_filename = uploaded_brand.name if hasattr(uploaded_brand, 'name') else 'brand_project.json'
-                file_content = uploaded_brand.read().decode('utf-8')
-                
-                # Handle MD/TXT files - parse as guidelines content
-                if uploaded_filename.lower().endswith(('.md', '.txt')):
-                    # Extract brand name from filename
-                    import os
-                    base_name = os.path.splitext(uploaded_filename)[0]
-                    for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines', '_Brand_Guidelines']:
-                        base_name = base_name.replace(suffix, '')
-                    brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
+            # Check if we already processed this file to prevent infinite rerun
+            uploaded_filename = uploaded_brand.name if hasattr(uploaded_brand, 'name') else 'brand_project.json'
+            if st.session_state.get('last_uploaded_file') != uploaded_filename:
+                st.session_state.last_uploaded_file = uploaded_filename
+                try:
+                    file_content = uploaded_brand.read().decode('utf-8')
                     
-                    st.session_state.brand_profile = {
-                        'brand_name': brand_name if brand_name else 'Imported Brand',
-                        'industry': '', 'description': '', 'target_audience': '', 'website': ''
-                    }
-                    
-                    # Parse markdown sections into guidelines
-                    imported_guidelines = {}
-                    current_section = None
-                    current_content = []
-                    
-                    for line in file_content.split('\n'):
-                        # Check for section headers (## or ### followed by section number)
-                        if line.strip().startswith('#'):
-                            # Save previous section
-                            if current_section and current_content:
-                                imported_guidelines[current_section] = '\n'.join(current_content).strip()
-                            
-                            # Extract section name
-                            header = line.strip().lstrip('#').strip()
-                            # Map common section headers
-                            section_mappings = {
-                                '01': '01. Wordmark', '02': '02. Submark', '03': '03. Clearspace & Size',
-                                '04': '04. Placement', '05': '05. Media Icons', '06': '06. Incorrect Usage',
-                                '07': '07. Color Overview', '08': '08. Primary Palette', '09': '09. Secondary Palette',
-                                '10': '10. Color Usage & Pairings', '11': '11. Primary Typeface', '12': '12. Secondary Typeface',
-                                '13': '13. Type Style & Alignment', '14': '14. Photography', '15': '15. Iconography',
-                                '16': '16. Motion', '17': '17. Digital Applications', '18': '18. Social Media',
-                                '19': '19. Print Applications', '20': '20. Voice & Messaging',
-                                'Wordmark': '01. Wordmark', 'Logo': '01. Wordmark', 'Color': '07. Color Overview',
-                                'Typography': '11. Primary Typeface', 'Voice': '20. Voice & Messaging'
-                            }
-                            current_section = None
-                            for key, section in section_mappings.items():
-                                if key in header:
-                                    current_section = section
-                                    break
-                            if not current_section and header:
-                                # Use as Other Guidelines
-                                current_section = '20. Voice & Messaging'
-                            current_content = []
-                        elif current_section:
-                            current_content.append(line)
-                    
-                    # Save last section
-                    if current_section and current_content:
-                        imported_guidelines[current_section] = '\n'.join(current_content).strip()
-                    
-                    # If no sections found, put everything in Voice & Messaging
-                    if not imported_guidelines:
-                        imported_guidelines['20. Voice & Messaging'] = file_content.strip()
-                    
-                    st.session_state.brand_guidelines = {
-                        '01. Wordmark': imported_guidelines.get('01. Wordmark', ''),
-                        '02. Submark': imported_guidelines.get('02. Submark', ''),
-                        '03. Clearspace & Size': imported_guidelines.get('03. Clearspace & Size', ''),
-                        '04. Placement': imported_guidelines.get('04. Placement', ''),
-                        '05. Media Icons': imported_guidelines.get('05. Media Icons', ''),
-                        '06. Incorrect Usage': imported_guidelines.get('06. Incorrect Usage', ''),
-                        '07. Color Overview': imported_guidelines.get('07. Color Overview', ''),
-                        '08. Primary Palette': imported_guidelines.get('08. Primary Palette', ''),
-                        '09. Secondary Palette': imported_guidelines.get('09. Secondary Palette', ''),
-                        '10. Color Usage & Pairings': imported_guidelines.get('10. Color Usage & Pairings', ''),
-                        '11. Primary Typeface': imported_guidelines.get('11. Primary Typeface', ''),
-                        '12. Secondary Typeface': imported_guidelines.get('12. Secondary Typeface', ''),
-                        '13. Type Style & Alignment': imported_guidelines.get('13. Type Style & Alignment', ''),
-                        '14. Photography': imported_guidelines.get('14. Photography', ''),
-                        '15. Iconography': imported_guidelines.get('15. Iconography', ''),
-                        '16. Motion': imported_guidelines.get('16. Motion', ''),
-                        '17. Digital Applications': imported_guidelines.get('17. Digital Applications', ''),
-                        '18. Social Media': imported_guidelines.get('18. Social Media', ''),
-                        '19. Print Applications': imported_guidelines.get('19. Print Applications', ''),
-                        '20. Voice & Messaging': imported_guidelines.get('20. Voice & Messaging', '')
-                    }
-                    
-                    st.success(f"✅ Loaded guidelines: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
-                    st.rerun()
-                else:
-                    # Handle JSON files
-                    brand_data = json.loads(file_content)
-                    
-                    section_keys = [
-                        '01. Wordmark', '02. Submark', '03. Clearspace & Size', '04. Placement',
-                        '05. Media Icons', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette',
-                        '09. Secondary Palette', '10. Color Usage & Pairings', '11. Primary Typeface',
-                        '12. Secondary Typeface', '13. Type Style & Alignment', '14. Photography',
-                        '15. Iconography', '16. Motion', '17. Digital Applications', '18. Social Media',
-                        '19. Print Applications', '20. Voice & Messaging'
-                    ]
-                    for section_key in section_keys:
-                        widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
-                        if widget_key in st.session_state:
-                            del st.session_state[widget_key]
-                    
-                    if 'profile' in brand_data:
-                        st.session_state.brand_profile = brand_data['profile']
-                    else:
-                        st.session_state.brand_profile = {'brand_name': '', 'industry': '', 'description': '', 'target_audience': '', 'website': ''}
-                    
-                    if not st.session_state.brand_profile.get('brand_name'):
+                    # Handle MD/TXT files - parse as guidelines content
+                    if uploaded_filename.lower().endswith(('.md', '.txt')):
+                        # Extract brand name from filename
                         import os
                         base_name = os.path.splitext(uploaded_filename)[0]
-                        for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines']:
+                        for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines', '_Brand_Guidelines']:
                             base_name = base_name.replace(suffix, '')
                         brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
-                        st.session_state.brand_profile['brand_name'] = brand_name if brand_name else 'Imported Brand'
-                    
-                    if 'guidelines' in brand_data:
-                        imported = brand_data['guidelines']
-                    elif any(key.startswith('0') or 'Identity' in key or 'Color' in key for key in brand_data.keys()):
-                        imported = brand_data
-                    else:
-                        imported = {}
-                    
-                    if imported:
-                        st.session_state.brand_guidelines = {
-                            '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
-                            '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
-                            '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
-                            '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
-                            '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
-                            '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
-                            '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
-                            '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
-                            '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
-                            '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
-                            '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
-                            '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
-                            '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
-                            '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
-                            '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
-                            '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
-                            '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
-                            '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
-                            '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
-                            '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                        
+                        st.session_state.brand_profile = {
+                            'brand_name': brand_name if brand_name else 'Imported Brand',
+                            'industry': '', 'description': '', 'target_audience': '', 'website': ''
                         }
-                    
-                    st.session_state.brand_analysis = brand_data.get('analysis', '')
-                    st.session_state.website_colors = brand_data.get('colors', [])
-                    st.session_state.inspiration_images = brand_data.get('inspiration_images', [])
-                    st.session_state.inspiration_videos = brand_data.get('inspiration_videos', [])
-                    st.session_state.evolution_messages = brand_data.get('evolution_messages', [])
-                    st.session_state.uploaded_brand_images = brand_data.get('uploaded_brand_images', [])
-                    
-                    st.success(f"✅ Loaded: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
-                    st.rerun()
-            except Exception as e:
-                st.error(f"Error loading: {str(e)}")
+                        
+                        # Parse markdown sections into guidelines
+                        imported_guidelines = {}
+                        current_section = None
+                        current_content = []
+                        
+                        for line in file_content.split('\n'):
+                            # Check for section headers (## or ### followed by section number)
+                            if line.strip().startswith('#'):
+                                # Save previous section
+                                if current_section and current_content:
+                                    imported_guidelines[current_section] = '\n'.join(current_content).strip()
+                                
+                                # Extract section name
+                                header = line.strip().lstrip('#').strip()
+                                # Map common section headers
+                                section_mappings = {
+                                    '01': '01. Wordmark', '02': '02. Submark', '03': '03. Clearspace & Size',
+                                    '04': '04. Placement', '05': '05. Media Icons', '06': '06. Incorrect Usage',
+                                    '07': '07. Color Overview', '08': '08. Primary Palette', '09': '09. Secondary Palette',
+                                    '10': '10. Color Usage & Pairings', '11': '11. Primary Typeface', '12': '12. Secondary Typeface',
+                                    '13': '13. Type Style & Alignment', '14': '14. Photography', '15': '15. Iconography',
+                                    '16': '16. Motion', '17': '17. Digital Applications', '18': '18. Social Media',
+                                    '19': '19. Print Applications', '20': '20. Voice & Messaging',
+                                    'Wordmark': '01. Wordmark', 'Logo': '01. Wordmark', 'Color': '07. Color Overview',
+                                    'Typography': '11. Primary Typeface', 'Voice': '20. Voice & Messaging'
+                                }
+                                current_section = None
+                                for key, section in section_mappings.items():
+                                    if key in header:
+                                        current_section = section
+                                        break
+                                if not current_section and header:
+                                    # Use as Other Guidelines
+                                    current_section = '20. Voice & Messaging'
+                                current_content = []
+                            elif current_section:
+                                current_content.append(line)
+                        
+                        # Save last section
+                        if current_section and current_content:
+                            imported_guidelines[current_section] = '\n'.join(current_content).strip()
+                        
+                        # If no sections found, put everything in Voice & Messaging
+                        if not imported_guidelines:
+                            imported_guidelines['20. Voice & Messaging'] = file_content.strip()
+                        
+                        st.session_state.brand_guidelines = {
+                            '01. Wordmark': imported_guidelines.get('01. Wordmark', ''),
+                            '02. Submark': imported_guidelines.get('02. Submark', ''),
+                            '03. Clearspace & Size': imported_guidelines.get('03. Clearspace & Size', ''),
+                            '04. Placement': imported_guidelines.get('04. Placement', ''),
+                            '05. Media Icons': imported_guidelines.get('05. Media Icons', ''),
+                            '06. Incorrect Usage': imported_guidelines.get('06. Incorrect Usage', ''),
+                            '07. Color Overview': imported_guidelines.get('07. Color Overview', ''),
+                            '08. Primary Palette': imported_guidelines.get('08. Primary Palette', ''),
+                            '09. Secondary Palette': imported_guidelines.get('09. Secondary Palette', ''),
+                            '10. Color Usage & Pairings': imported_guidelines.get('10. Color Usage & Pairings', ''),
+                            '11. Primary Typeface': imported_guidelines.get('11. Primary Typeface', ''),
+                            '12. Secondary Typeface': imported_guidelines.get('12. Secondary Typeface', ''),
+                            '13. Type Style & Alignment': imported_guidelines.get('13. Type Style & Alignment', ''),
+                            '14. Photography': imported_guidelines.get('14. Photography', ''),
+                            '15. Iconography': imported_guidelines.get('15. Iconography', ''),
+                            '16. Motion': imported_guidelines.get('16. Motion', ''),
+                            '17. Digital Applications': imported_guidelines.get('17. Digital Applications', ''),
+                            '18. Social Media': imported_guidelines.get('18. Social Media', ''),
+                            '19. Print Applications': imported_guidelines.get('19. Print Applications', ''),
+                            '20. Voice & Messaging': imported_guidelines.get('20. Voice & Messaging', '')
+                        }
+                        
+                        st.success(f"✅ Loaded guidelines: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
+                        st.rerun()
+                    else:
+                        # Handle JSON files
+                        brand_data = json.loads(file_content)
+                        
+                        section_keys = [
+                            '01. Wordmark', '02. Submark', '03. Clearspace & Size', '04. Placement',
+                            '05. Media Icons', '06. Incorrect Usage', '07. Color Overview', '08. Primary Palette',
+                            '09. Secondary Palette', '10. Color Usage & Pairings', '11. Primary Typeface',
+                            '12. Secondary Typeface', '13. Type Style & Alignment', '14. Photography',
+                            '15. Iconography', '16. Motion', '17. Digital Applications', '18. Social Media',
+                            '19. Print Applications', '20. Voice & Messaging'
+                        ]
+                        for section_key in section_keys:
+                            widget_key = f"guidelines_{section_key.replace(' ', '_').replace('.', '').replace('&', 'and')}"
+                            if widget_key in st.session_state:
+                                del st.session_state[widget_key]
+                        
+                        if 'profile' in brand_data:
+                            st.session_state.brand_profile = brand_data['profile']
+                        else:
+                            st.session_state.brand_profile = {'brand_name': '', 'industry': '', 'description': '', 'target_audience': '', 'website': ''}
+                        
+                        if not st.session_state.brand_profile.get('brand_name'):
+                            import os
+                            base_name = os.path.splitext(uploaded_filename)[0]
+                            for suffix in ['_brand_project', '_brand', '_guidelines', '-brand', '-guidelines']:
+                                base_name = base_name.replace(suffix, '')
+                            brand_name = base_name.replace('_', ' ').replace('-', ' ').strip().title()
+                            st.session_state.brand_profile['brand_name'] = brand_name if brand_name else 'Imported Brand'
+                        
+                        if 'guidelines' in brand_data:
+                            imported = brand_data['guidelines']
+                        elif any(key.startswith('0') or 'Identity' in key or 'Color' in key for key in brand_data.keys()):
+                            imported = brand_data
+                        else:
+                            imported = {}
+                        
+                        if imported:
+                            st.session_state.brand_guidelines = {
+                                '01. Wordmark': imported.get('01. Wordmark', imported.get('Identity_Wordmark', imported.get('Logo Usage', ''))),
+                                '02. Submark': imported.get('02. Submark', imported.get('Identity_Submark', '')),
+                                '03. Clearspace & Size': imported.get('03. Clearspace & Size', imported.get('Identity_Clearspace_Size', '')),
+                                '04. Placement': imported.get('04. Placement', imported.get('Identity_Placement', '')),
+                                '05. Media Icons': imported.get('05. Media Icons', imported.get('Identity_Media_Icons', '')),
+                                '06. Incorrect Usage': imported.get('06. Incorrect Usage', imported.get('Identity_Incorrect_Usage', '')),
+                                '07. Color Overview': imported.get('07. Color Overview', imported.get('Color_Overview', imported.get('Brand Colors', ''))),
+                                '08. Primary Palette': imported.get('08. Primary Palette', imported.get('Color_Primary_Palette', '')),
+                                '09. Secondary Palette': imported.get('09. Secondary Palette', imported.get('Color_Secondary_Palette', '')),
+                                '10. Color Usage & Pairings': imported.get('10. Color Usage & Pairings', imported.get('Color_Usage_Pairings', '')),
+                                '11. Primary Typeface': imported.get('11. Primary Typeface', imported.get('Typography_Primary', imported.get('Typography', ''))),
+                                '12. Secondary Typeface': imported.get('12. Secondary Typeface', imported.get('Typography_Secondary', '')),
+                                '13. Type Style & Alignment': imported.get('13. Type Style & Alignment', imported.get('Typography_Style_Alignment', '')),
+                                '14. Photography': imported.get('14. Photography', imported.get('Visual_Photography', imported.get('Visual Style', ''))),
+                                '15. Iconography': imported.get('15. Iconography', imported.get('Visual_Iconography', '')),
+                                '16. Motion': imported.get('16. Motion', imported.get('Visual_Motion', '')),
+                                '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
+                                '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
+                                '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
+                                '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                            }
+                        
+                        st.session_state.brand_analysis = brand_data.get('analysis', '')
+                        st.session_state.website_colors = brand_data.get('colors', [])
+                        st.session_state.inspiration_images = brand_data.get('inspiration_images', [])
+                        st.session_state.inspiration_videos = brand_data.get('inspiration_videos', [])
+                        st.session_state.evolution_messages = brand_data.get('evolution_messages', [])
+                        st.session_state.uploaded_brand_images = brand_data.get('uploaded_brand_images', [])
+                        
+                        st.success(f"✅ Loaded: {st.session_state.brand_profile.get('brand_name', 'Brand')}")
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"Error loading: {str(e)}")
         
         # Brand info form
         col1, col2 = st.columns(2)
