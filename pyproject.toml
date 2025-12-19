@@ -8,6 +8,7 @@ dependencies = [
     "cloudscraper>=1.2.71",
     "docx>=0.2.4",
     "google-genai>=1.52.0",
+    "googlesearch-python>=1.3.0",
     "lxml>=6.0.2",
     "numpy>=2.3.5",
     "openai>=2.8.1",

@@ -32,6 +32,12 @@ This project is an AI-powered branding and marketing consultation platform. **Br
   - Section 04: Visual Elements (Photography, Iconography, Motion)
   - Section 05: Applications (Digital, Social Media, Print, Voice & Messaging)
 - **Improved Export**: Markdown and Text exports now include all 20 sections with proper headers
+- **Brand Web Search**: Search for brands by name in addition to direct URL scraping
+  - Enter brand names (e.g., "Apple", "Nike") and automatically find and scrape top results
+  - Uses googlesearch-python to find brand websites
+  - Configurable number of results per brand (1-10)
+  - Toggle between "Search Brand Names" and "Enter URLs" methods
+- **Dark Theme UI Improvements**: Removed white boxes, all form inputs now use consistent dark styling
 
 **Dec 15, 2025 Updates**:
 - **AI Provider Selection**: Choose between Gemini (Google) or Grok (xAI) for text/chat features
