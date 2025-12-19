@@ -1605,11 +1605,36 @@ def search_brand_web(brand_name: str, num_results: int = 5) -> List[Dict[str, st
     Returns:
         List of dicts with 'url' and 'title' keys
     """
+    results = []
+    
+    # Try DuckDuckGo first
+    try:
+        from duckduckgo_search import DDGS
+        
+        search_query = f"{brand_name} brand official website"
+        
+        with DDGS() as ddgs:
+            search_results = list(ddgs.text(search_query, max_results=num_results))
+            
+            for result in search_results:
+                url = result.get('href', result.get('link', ''))
+                title = result.get('title', '')
+                if url:
+                    results.append({
+                        'url': url,
+                        'title': title or url.split('/')[2] if '/' in url else url
+                    })
+        
+        if results:
+            return results
+    except Exception as e:
+        print(f"DuckDuckGo search error: {str(e)}")
+    
+    # Fallback: Try googlesearch-python
     try:
         from googlesearch import search
         
         search_query = f"{brand_name} brand official website"
-        results = []
         
         for url in search(search_query, num_results=num_results, lang="en"):
             results.append({
@@ -1617,10 +1642,25 @@ def search_brand_web(brand_name: str, num_results: int = 5) -> List[Dict[str, st
                 'title': url.split('/')[2] if '/' in url else url
             })
         
-        return results
+        if results:
+            return results
     except Exception as e:
-        print(f"Web search error: {str(e)}")
-        return []
+        print(f"Google search error: {str(e)}")
+    
+    # Last resort: construct likely URLs from brand name
+    clean_name = brand_name.lower().replace(' ', '').replace("'", "")
+    likely_urls = [
+        f"https://www.{clean_name}.com",
+        f"https://{clean_name}.com",
+    ]
+    
+    for url in likely_urls[:num_results]:
+        results.append({
+            'url': url,
+            'title': f"{brand_name} (guessed URL)"
+        })
+    
+    return results
 
 def scrape_brand_inspiration(url: str, max_images: int = 10) -> Dict[str, Any]:
     """Scrape brand inspiration from a website - extracts imagery aesthetics, colors, brand elements, and text/wording.
@@ -4303,13 +4343,17 @@ Most brand projects work great with manually uploaded assets!
                     all_urls_found = []
                     
                     for idx, brand_name in enumerate(brand_names):
-                        status_text.text(f"Searching for '{brand_name}'... ({idx + 1}/{len(brand_names)})")
+                        status_text.text(f"Finding URLs for '{brand_name}'... ({idx + 1}/{len(brand_names)})")
                         progress_bar.progress((idx) / (len(brand_names) * 2))
                         
                         search_results = search_brand_web(brand_name, num_results=num_results)
                         
                         if search_results:
-                            st.info(f"Found {len(search_results)} results for '{brand_name}'")
+                            is_guessed = any('guessed' in r.get('title', '').lower() for r in search_results)
+                            if is_guessed:
+                                st.info(f"Using common URL patterns for '{brand_name}'")
+                            else:
+                                st.info(f"Found {len(search_results)} results for '{brand_name}'")
                             for result in search_results:
                                 all_urls_found.append(result['url'])
                         else:
