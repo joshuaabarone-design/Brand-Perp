@@ -1532,6 +1532,10 @@ def generate_guidelines_export(guidelines: Dict[str, Any], format_type: str = "m
             ("18. Social Media", "Applications_Social"),
             ("19. Print Applications", "Applications_Print"),
             ("20. Voice & Messaging", "Messaging_Voice"),
+        ],
+        "SECTION 06: PRODUCTION": [
+            ("21. AI Script Creation", "Production_AI_Scripts"),
+            ("22. Filming Guidelines", "Production_Filming"),
         ]
     }
     
@@ -2540,6 +2544,8 @@ def generate_brand_guidelines(gemini_client, brand_info: Dict[str, str]) -> Dict
         Applications_Social: str
         Applications_Print: str
         Messaging_Voice: str
+        Production_AI_Scripts: str
+        Production_Filming: str
     
     max_retries = 3
     
@@ -2800,7 +2806,52 @@ ALIGNMENT RULES:
 - Key messages (3-5 core talking points)
 - Sample copy in brand voice (headlines, social posts, email subject lines)
 - Words to use / words to avoid
-- Channel-specific tone variations (formal communications vs social media)"""
+- Channel-specific tone variations (formal communications vs social media)
+
+---
+
+## SECTION 06: PRODUCTION
+
+**Production_AI_Scripts** - AI Script Creation Guidelines:
+- Script structure templates for different content types (explainer, testimonial, product demo, brand story)
+- AI prompt templates for generating on-brand scripts
+- Voice-over narration style (formal, conversational, energetic, calm)
+- Script length guidelines by platform (TikTok: 15-30 sec, YouTube: 60-180 sec, website: 30-60 sec)
+- Key phrases and terminology to include in scripts
+- Call-to-action frameworks (soft, medium, hard sell)
+- Storytelling structure (hook, problem, solution, CTA)
+- Dialogue vs monologue guidelines
+- Scriptwriting DON'Ts (clichés to avoid, phrases that don't fit brand)
+
+🎬 **AI SCRIPT GENERATION DIRECTIVES:**
+- TONE_KEYWORDS: 5-10 words describing script tone (e.g., "confident, warm, approachable, inspiring")
+- SCRIPT_PROMPT_TEMPLATE: A complete template prompt for AI-generated scripts
+- OPENING_HOOKS: 5+ example opening lines/hooks in brand voice
+- CTA_TEMPLATES: 5+ call-to-action phrases in brand voice
+- FORBIDDEN_PHRASES: Words/phrases that should NEVER appear in scripts
+- PACING_NOTES: Reading speed (words per minute), pause placement
+
+**Production_Filming** - Video Production Guidelines:
+- Camera equipment recommendations (DSLR, mirrorless, smartphone specs)
+- Frame rate and resolution standards (4K/1080p, 24fps/30fps/60fps)
+- Lighting setup diagrams (3-point lighting, natural light, ring light)
+- Audio equipment requirements (lavalier, shotgun mic, audio levels)
+- Shot composition rules (rule of thirds, headroom, lead room)
+- B-roll shot list categories (environment, details, process, people)
+- Color grading LUT specifications (warm, cool, cinematic, branded)
+- On-screen talent guidelines (wardrobe, makeup, positioning)
+- Set design and background requirements
+- Filming location criteria (lighting, acoustics, brand alignment)
+- File naming and organization conventions
+- Post-production workflow (editing software, export settings)
+
+🎬 **AI FILMING DIRECTIVES:**
+- SHOT_LIST_TEMPLATE: Standard shot types for brand content
+- CAMERA_SETTINGS: Aperture, shutter speed, ISO guidelines per lighting condition
+- COLOR_GRADE_KEYWORDS: Mood words for color grading (warm, desaturated, high-contrast)
+- LOCATION_TYPES: Preferred filming environments (studio, office, outdoor, lifestyle)
+- TALENT_DIRECTION: How subjects should appear/behave on camera
+- NEGATIVE_FILMING: What to AVOID (shaky footage, harsh shadows, cluttered backgrounds)"""
 
             selected_model = st.session_state.get('gemini_model', 'gemini-2.5-flash')
             response = gemini_client.models.generate_content(
@@ -2845,7 +2896,10 @@ ALIGNMENT RULES:
                 '18. Social Media': raw_guidelines.get('Applications_Social', ''),
                 '19. Print Applications': raw_guidelines.get('Applications_Print', ''),
                 # Messaging
-                '20. Voice & Messaging': raw_guidelines.get('Messaging_Voice', '')
+                '20. Voice & Messaging': raw_guidelines.get('Messaging_Voice', ''),
+                # Section 06: Production
+                '21. AI Script Creation': raw_guidelines.get('Production_AI_Scripts', ''),
+                '22. Filming Guidelines': raw_guidelines.get('Production_Filming', '')
             }
             return guidelines
         except json.JSONDecodeError as e:
@@ -2882,7 +2936,7 @@ def enhance_guidelines_with_subagents(gemini_client, guidelines: Dict[str, str],
     # Define which sub-agent expands which sections (using new numbered section names)
     sub_agent_assignments = {
         'text': {
-            'sections': ['20. Voice & Messaging'],
+            'sections': ['20. Voice & Messaging', '21. AI Script Creation'],
             'query_template': """As the Epistemic Signal Architect, EXPAND and ENRICH the following brand guidelines section with your specialized expertise in linguistic patterns, brand voice, and messaging strategy.
 
 BRAND: {brand_name}
@@ -2979,7 +3033,7 @@ For ICONOGRAPHY section:
 Provide the ENHANCED version. Format with clear markdown subheadings."""
         },
         'video': {
-            'sections': ['16. Motion', '17. Digital Applications'],
+            'sections': ['16. Motion', '17. Digital Applications', '21. AI Script Creation', '22. Filming Guidelines'],
             'query_template': """As the Aesthesis Epistemic Architect, EXPAND the following section with comprehensive video and motion content guidelines.
 
 BRAND: {brand_name}
@@ -4126,6 +4180,10 @@ def main():
                                 return '19. Print Applications'
                             if '20' in header_lower or 'voice' in header_lower or 'messaging' in header_lower or 'tone' in header_lower or 'copy' in header_lower:
                                 return '20. Voice & Messaging'
+                            if '21' in header_lower or 'script' in header_lower or 'ai script' in header_lower or 'narration' in header_lower:
+                                return '21. AI Script Creation'
+                            if '22' in header_lower or 'filming' in header_lower or 'production' in header_lower or 'camera' in header_lower or 'video production' in header_lower:
+                                return '22. Filming Guidelines'
                             # Generic fallbacks
                             if 'logo' in header_lower or 'brand mark' in header_lower:
                                 return '01. Wordmark'
@@ -4265,7 +4323,9 @@ def main():
                                 '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
                                 '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
                                 '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
-                                '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                                '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', '')))),
+                                '21. AI Script Creation': imported.get('21. AI Script Creation', imported.get('Production_AI_Scripts', '')),
+                                '22. Filming Guidelines': imported.get('22. Filming Guidelines', imported.get('Production_Filming', ''))
                             }
                         
                         st.session_state.brand_analysis = brand_data.get('analysis', '')
@@ -5522,7 +5582,9 @@ Be specific and actionable in your recommendations.
                                     '17. Digital Applications': imported.get('17. Digital Applications', imported.get('Applications_Digital', imported.get('Digital Guidelines', ''))),
                                     '18. Social Media': imported.get('18. Social Media', imported.get('Applications_Social', '')),
                                     '19. Print Applications': imported.get('19. Print Applications', imported.get('Applications_Print', imported.get('Brand Applications', ''))),
-                                    '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', ''))))
+                                    '20. Voice & Messaging': imported.get('20. Voice & Messaging', imported.get('Messaging_Voice', imported.get('Tone & Voice', imported.get('Other Guidelines', '')))),
+                                    '21. AI Script Creation': imported.get('21. AI Script Creation', imported.get('Production_AI_Scripts', '')),
+                                    '22. Filming Guidelines': imported.get('22. Filming Guidelines', imported.get('Production_Filming', ''))
                                 }
                                 st.session_state.brand_guidelines = new_guidelines
                                 st.success("Guidelines imported from JSON!")
@@ -5645,6 +5707,8 @@ Be specific and actionable in your recommendations.
                     ("18. Social Media", "Platform specs, templates, hashtag strategy"),
                     ("19. Print Applications", "Business cards, letterhead, signage, packaging"),
                     ("20. Voice & Messaging", "Brand voice, tone, messaging framework, sample copy"),
+                    ("21. AI Script Creation", "AI prompts for scripts, video narration, ad copy templates"),
+                    ("22. Filming Guidelines", "Video production specs, camera settings, lighting, shot composition"),
                 ]
             }
             
