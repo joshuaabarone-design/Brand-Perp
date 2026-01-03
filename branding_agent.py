@@ -3184,13 +3184,14 @@ def create_enhancement_job(db_engine, guidelines: Dict[str, str], brand_info: Di
         user_id = current_user['id']
         brand_name = brand_info.get('brand_name', 'Unknown')
         
-        # Define sections to enhance by agent role
+        # Define sections to enhance by agent role - EXACT mapping from enhance_guidelines_with_subagents
+        # Note: Section 21 is processed by BOTH text and video agents (text first for script content, video for production)
         sub_agent_sections = {
             'text': ['20. Voice & Messaging', '21. AI Script Creation'],
             'image': ['01. Wordmark', '02. Submark', '06. Incorrect Usage', '07. Color Overview', 
                      '08. Primary Palette', '09. Secondary Palette', '10. Color Usage & Pairings', 
                      '14. Photography', '15. Iconography'],
-            'video': ['16. Motion', '17. Digital Applications', '22. Filming Guidelines']
+            'video': ['16. Motion', '17. Digital Applications', '21. AI Script Creation', '22. Filming Guidelines']
         }
         
         # Build list of sections to enhance (only ones with content)
@@ -3352,41 +3353,55 @@ Add AI VIDEO GENERATION DIRECTIVES with MOTION_STYLE, CAMERA_MOVEMENT, PACING_TE
 {result['response']}"""
             guidelines[section_name] = enhanced_content
             print(f"Enhanced '{section_name}' with {sub_agent_name}")
-        
-        # Update job: remove from pending, add to completed, update guidelines
-        remaining = pending[1:]
-        completed = job['completed_sections']
-        completed[section_name] = True
-        
-        with db_engine.connect() as conn:
-            conn.execute(
-                text("""
-                    UPDATE enhancement_jobs 
-                    SET pending_sections = :pending, completed_sections = :completed, 
-                        current_guidelines = :guidelines, updated_at = CURRENT_TIMESTAMP
-                    WHERE id = :id
-                """),
-                {
-                    'id': job['id'],
-                    'pending': json.dumps(remaining),
-                    'completed': json.dumps(completed),
-                    'guidelines': json.dumps(guidelines)
-                }
-            )
-            conn.commit()
-        
-        return {
-            'status': 'in_progress',
-            'section_completed': section_name,
-            'remaining': len(remaining),
-            'total': total_original,
-            'completed_count': completed_count + 1,
-            'guidelines': guidelines
-        }
+            
+            # Update job: remove from pending, add to completed, update guidelines
+            remaining = pending[1:]
+            completed = job['completed_sections']
+            completed[section_name] = True
+            
+            with db_engine.connect() as conn:
+                conn.execute(
+                    text("""
+                        UPDATE enhancement_jobs 
+                        SET pending_sections = :pending, completed_sections = :completed, 
+                            current_guidelines = :guidelines, updated_at = CURRENT_TIMESTAMP
+                        WHERE id = :id
+                    """),
+                    {
+                        'id': job['id'],
+                        'pending': json.dumps(remaining),
+                        'completed': json.dumps(completed),
+                        'guidelines': json.dumps(guidelines)
+                    }
+                )
+                conn.commit()
+            
+            return {
+                'status': 'in_progress',
+                'section_completed': section_name,
+                'remaining': len(remaining),
+                'total': total_original,
+                'completed_count': completed_count + 1,
+                'guidelines': guidelines
+            }
+        else:
+            # Sub-agent call failed - keep section pending for retry
+            error_msg = result.get('error', 'Sub-agent returned no response')
+            print(f"Sub-agent failed for '{section_name}': {error_msg}")
+            return {
+                'status': 'retry_needed',
+                'section': section_name,
+                'remaining': len(pending),
+                'total': total_original,
+                'completed_count': completed_count,
+                'message': f"Failed to enhance '{section_name}'. Click Continue to retry.",
+                'guidelines': guidelines
+            }
         
     except Exception as e:
         print(f"Error processing enhancement section: {e}")
-        return {'status': 'error', 'message': str(e)}
+        job_data = locals().get('job', {})
+        return {'status': 'error', 'message': str(e), 'guidelines': job_data.get('current_guidelines', {}) if job_data else {}}
 
 def cancel_enhancement_job(db_engine) -> bool:
     """Cancel the active enhancement job"""
@@ -6138,8 +6153,12 @@ Be specific and actionable in your recommendations.
                             st.session_state.brand_guidelines = result['guidelines']
                             st.info(f"✅ Enhanced '{result['section_completed']}' ({result['completed_count']}/{result['total']}). Click Continue to process the next section.")
                             st.rerun()
+                        elif result['status'] == 'retry_needed':
+                            st.session_state.brand_guidelines = result.get('guidelines', {})
+                            st.warning(result.get('message', 'Enhancement failed. Click Continue to retry.'))
                         elif result['status'] == 'error':
-                            st.error(f"Error: {result.get('message', 'Unknown error')}")
+                            st.session_state.brand_guidelines = result.get('guidelines', {})
+                            st.error(f"Error: {result.get('message', 'Unknown error')}. Click Continue to retry.")
                 
                 with col_cancel:
                     if st.button("⏹️ Stop & Keep Progress", use_container_width=True):
