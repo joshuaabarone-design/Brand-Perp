@@ -2923,12 +2923,14 @@ ALIGNMENT RULES:
     
     return {}
 
-def enhance_guidelines_with_subagents(gemini_client, guidelines: Dict[str, str], brand_info: Dict[str, Any], storage_client=None) -> Dict[str, str]:
+def enhance_guidelines_with_subagents(gemini_client, guidelines: Dict[str, str], brand_info: Dict[str, Any], storage_client=None, progress_callback=None) -> Dict[str, str]:
     """
     Have each sub-agent expand their specialty areas in the guidelines.
     - Text Agent (Epistemic Signal Architect): Expands Voice & Messaging
     - Image Agent (Photocognition Systems Architect): Expands Identity, Color, Photography, Iconography
     - Video Agent (Aesthesis Epistemic Architect): Expands Motion and adds video guidelines
+    
+    Progress is saved incrementally to session state to prevent data loss on timeout.
     """
     enhanced = guidelines.copy()
     brand_name = brand_info.get('brand_name', 'the brand')
@@ -3097,11 +3099,19 @@ Provide comprehensive expansion. Format with clear markdown subheadings."""
         }
     }
     
+    # Count total sections to enhance for progress tracking
+    total_sections = sum(len([s for s in assignment['sections'] if s in enhanced and enhanced[s]]) 
+                        for assignment in sub_agent_assignments.values())
+    completed_sections = 0
+    
     # Query each sub-agent for their sections
     for role, assignment in sub_agent_assignments.items():
         for section_name in assignment['sections']:
             if section_name in enhanced and enhanced[section_name]:
                 try:
+                    completed_sections += 1
+                    print(f"[{completed_sections}/{total_sections}] Enhancing '{section_name}' with {role} agent...")
+                    
                     query = assignment['query_template'].format(
                         brand_name=brand_name,
                         section_name=section_name,
@@ -3127,6 +3137,12 @@ Provide comprehensive expansion. Format with clear markdown subheadings."""
 
 {result['response']}"""
                         print(f"Enhanced '{section_name}' with {sub_agent_name}")
+                        
+                        # Save progress incrementally to session state
+                        if 'brand_guidelines' in st.session_state:
+                            st.session_state.brand_guidelines[section_name] = enhanced[section_name]
+                            print(f"Saved progress for '{section_name}' to session state")
+                            
                 except Exception as e:
                     print(f"Error enhancing {section_name} with {role} agent: {e}")
                     continue
@@ -5831,34 +5847,38 @@ Be specific and actionable in your recommendations.
             with col_enhance2:
                 if st.button("✨ Enhance with Sub-Agents", use_container_width=True, type="primary"):
                     if st.session_state.brand_profile.get('brand_name') and any(st.session_state.brand_guidelines.values()):
-                        with st.spinner("🤖 Sub-agents enhancing guidelines... (this may take a moment)"):
-                            profile = st.session_state.brand_profile
-                            brand_info = {
-                                'brand_name': profile.get('brand_name', ''),
-                                'industry': profile.get('industry', ''),
-                                'target_audience': profile.get('target_audience', ''),
-                                'brand_personality': profile.get('description', '')
-                            }
-                            
-                            # Get object storage client for sub-agents
-                            storage_client = None
-                            try:
-                                from replit.object_storage import Client
-                                storage_client = Client()
-                            except:
-                                pass
-                            
-                            enhanced = enhance_guidelines_with_subagents(
-                                gemini_client=gemini_client,
-                                guidelines=st.session_state.brand_guidelines,
-                                brand_info=brand_info,
-                                storage_client=storage_client
-                            )
-                            
-                            if enhanced:
-                                st.session_state.brand_guidelines = enhanced
-                                st.success("✅ Guidelines enhanced by sub-agents!")
-                                st.rerun()
+                        profile = st.session_state.brand_profile
+                        brand_info = {
+                            'brand_name': profile.get('brand_name', ''),
+                            'industry': profile.get('industry', ''),
+                            'target_audience': profile.get('target_audience', ''),
+                            'brand_personality': profile.get('description', '')
+                        }
+                        
+                        # Get object storage client for sub-agents
+                        storage_client = None
+                        try:
+                            from replit.object_storage import Client
+                            storage_client = Client()
+                        except:
+                            pass
+                        
+                        # Show progress with status updates
+                        progress_placeholder = st.empty()
+                        progress_placeholder.info("🤖 Starting sub-agent enhancement... Progress is saved as each section completes.")
+                        
+                        enhanced = enhance_guidelines_with_subagents(
+                            gemini_client=gemini_client,
+                            guidelines=st.session_state.brand_guidelines,
+                            brand_info=brand_info,
+                            storage_client=storage_client
+                        )
+                        
+                        if enhanced:
+                            st.session_state.brand_guidelines = enhanced
+                            progress_placeholder.empty()
+                            st.success("✅ Guidelines enhanced by sub-agents! Progress was saved incrementally.")
+                            st.rerun()
                     else:
                         st.warning("Generate guidelines first, then enhance with sub-agents.")
             
