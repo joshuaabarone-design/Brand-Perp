@@ -3184,14 +3184,40 @@ def create_enhancement_job(db_engine, guidelines: Dict[str, str], brand_info: Di
         user_id = current_user['id']
         brand_name = brand_info.get('brand_name', 'Unknown')
         
-        # Define sections to enhance by agent role - EXACT mapping from enhance_guidelines_with_subagents
-        # Note: Section 21 is processed by BOTH text and video agents (text first for script content, video for production)
+        # Define ALL 22 sections to enhance by agent role
+        # SECTION 01: THE IDENTITY (6 sections) - Image Agent
+        # SECTION 02: COLOR (4 sections) - Image Agent  
+        # SECTION 03: TYPOGRAPHY (3 sections) - Image Agent
+        # SECTION 04: VISUAL ELEMENTS (3 sections) - Image/Video Agent
+        # SECTION 05: APPLICATIONS (4 sections) - Mixed
+        # SECTION 06: PRODUCTION (2 sections) - Text/Video Agent
         sub_agent_sections = {
-            'text': ['20. Voice & Messaging', '21. AI Script Creation'],
-            'image': ['01. Wordmark', '02. Submark', '06. Incorrect Usage', '07. Color Overview', 
-                     '08. Primary Palette', '09. Secondary Palette', '10. Color Usage & Pairings', 
-                     '14. Photography', '15. Iconography'],
-            'video': ['16. Motion', '17. Digital Applications', '21. AI Script Creation', '22. Filming Guidelines']
+            'text': [
+                '20. Voice & Messaging',  # Applications - messaging/voice
+                '21. AI Script Creation'  # Production - scripts
+            ],
+            'image': [
+                # SECTION 01: THE IDENTITY
+                '01. Wordmark', '02. Submark', '03. Clearspace & Size', 
+                '04. Placement', '05. Media Icons', '06. Incorrect Usage',
+                # SECTION 02: COLOR
+                '07. Color Overview', '08. Primary Palette', '09. Secondary Palette', '10. Color Usage & Pairings',
+                # SECTION 03: TYPOGRAPHY
+                '11. Primary Typography', '12. Secondary Typography', '13. Type Style & Alignment',
+                # SECTION 04: VISUAL ELEMENTS (static)
+                '14. Photography', '15. Iconography',
+                # SECTION 05: APPLICATIONS (design-focused)
+                '18. Social Media', '19. Print Applications'
+            ],
+            'video': [
+                # SECTION 04: VISUAL ELEMENTS (motion)
+                '16. Motion',
+                # SECTION 05: APPLICATIONS (digital/interactive)
+                '17. Digital Applications',
+                # SECTION 06: PRODUCTION
+                '21. AI Script Creation',  # Also enhanced by video for production aspects
+                '22. Filming Guidelines'
+            ]
         }
         
         # Build list of sections to enhance (only ones with content)
