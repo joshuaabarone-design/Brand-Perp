@@ -6093,28 +6093,33 @@ Be specific and actionable in your recommendations.
                     else:
                         st.warning("Please set up your brand first.")
             
-            # Sub-agent enhancement button
+            # Sub-agent enhancement - now uses chunked processing with database persistence
             st.markdown("---")
-            col_enhance1, col_enhance2 = st.columns([3, 1])
-            with col_enhance1:
-                st.markdown("""
-                <div style="padding: 0.5rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1)); border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.3);">
-                    <strong>🤖 Sub-Agent Enhancement</strong><br>
-                    <span style="color: #94a3b8; font-size: 0.9rem;">Have specialized AI agents expand each section with their expertise</span>
+            
+            # Check for active enhancement job
+            active_job = get_active_enhancement_job(db_engine) if db_engine else None
+            
+            if active_job:
+                # Show progress and continue/cancel buttons
+                pending_count = len(active_job['pending_sections'])
+                completed_count = len(active_job['completed_sections'])
+                total = pending_count + completed_count
+                progress_pct = completed_count / total if total > 0 else 0
+                
+                st.markdown(f"""
+                <div style="padding: 1rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(139, 92, 246, 0.15)); border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.4);">
+                    <strong>🤖 Enhancement In Progress</strong><br>
+                    <span style="color: #94a3b8;">Processing sections one at a time to prevent timeout. Progress is saved to database.</span><br>
+                    <span style="color: #a5b4fc; font-weight: 500;">✅ {completed_count} of {total} sections enhanced ({int(progress_pct*100)}%)</span>
                 </div>
                 """, unsafe_allow_html=True)
-            with col_enhance2:
-                if st.button("✨ Enhance with Sub-Agents", use_container_width=True, type="primary"):
-                    if st.session_state.brand_profile.get('brand_name') and any(st.session_state.brand_guidelines.values()):
-                        profile = st.session_state.brand_profile
-                        brand_info = {
-                            'brand_name': profile.get('brand_name', ''),
-                            'industry': profile.get('industry', ''),
-                            'target_audience': profile.get('target_audience', ''),
-                            'brand_personality': profile.get('description', '')
-                        }
-                        
-                        # Get object storage client for sub-agents
+                
+                st.progress(progress_pct)
+                
+                col_continue, col_cancel = st.columns(2)
+                with col_continue:
+                    if st.button("▶️ Continue Enhancement", use_container_width=True, type="primary"):
+                        # Process next section
                         storage_client = None
                         try:
                             from replit.object_storage import Client
@@ -6122,24 +6127,57 @@ Be specific and actionable in your recommendations.
                         except:
                             pass
                         
-                        # Show progress with status updates
-                        progress_placeholder = st.empty()
-                        progress_placeholder.info("🤖 Starting sub-agent enhancement... Progress is saved as each section completes.")
+                        with st.spinner(f"Enhancing next section..."):
+                            result = process_next_enhancement_section(db_engine, gemini_client, storage_client)
                         
-                        enhanced = enhance_guidelines_with_subagents(
-                            gemini_client=gemini_client,
-                            guidelines=st.session_state.brand_guidelines,
-                            brand_info=brand_info,
-                            storage_client=storage_client
-                        )
-                        
-                        if enhanced:
-                            st.session_state.brand_guidelines = enhanced
-                            progress_placeholder.empty()
-                            st.success("✅ Guidelines enhanced by sub-agents! Progress was saved incrementally.")
+                        if result['status'] == 'completed':
+                            st.session_state.brand_guidelines = result['guidelines']
+                            st.success("✅ All sections enhanced! Your guidelines are now complete.")
                             st.rerun()
-                    else:
-                        st.warning("Generate guidelines first, then enhance with sub-agents.")
+                        elif result['status'] == 'in_progress':
+                            st.session_state.brand_guidelines = result['guidelines']
+                            st.info(f"✅ Enhanced '{result['section_completed']}' ({result['completed_count']}/{result['total']}). Click Continue to process the next section.")
+                            st.rerun()
+                        elif result['status'] == 'error':
+                            st.error(f"Error: {result.get('message', 'Unknown error')}")
+                
+                with col_cancel:
+                    if st.button("⏹️ Stop & Keep Progress", use_container_width=True):
+                        # Update session state with current progress and cancel job
+                        st.session_state.brand_guidelines = active_job['current_guidelines']
+                        cancel_enhancement_job(db_engine)
+                        st.success(f"Stopped. Your {completed_count} completed sections have been saved.")
+                        st.rerun()
+            else:
+                # No active job - show start button
+                col_enhance1, col_enhance2 = st.columns([3, 1])
+                with col_enhance1:
+                    st.markdown("""
+                    <div style="padding: 0.5rem; background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(139, 92, 246, 0.1)); border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.3);">
+                        <strong>🤖 Sub-Agent Enhancement</strong><br>
+                        <span style="color: #94a3b8; font-size: 0.9rem;">Have specialized AI agents expand each section. Processes one section at a time so you won't lose progress if the page reloads.</span>
+                    </div>
+                    """, unsafe_allow_html=True)
+                with col_enhance2:
+                    if st.button("✨ Start Enhancement", use_container_width=True, type="primary"):
+                        if st.session_state.brand_profile.get('brand_name') and any(st.session_state.brand_guidelines.values()):
+                            profile = st.session_state.brand_profile
+                            brand_info = {
+                                'brand_name': profile.get('brand_name', ''),
+                                'industry': profile.get('industry', ''),
+                                'target_audience': profile.get('target_audience', ''),
+                                'brand_personality': profile.get('description', '')
+                            }
+                            
+                            # Create enhancement job
+                            job_id = create_enhancement_job(db_engine, st.session_state.brand_guidelines, brand_info)
+                            if job_id:
+                                st.success("Enhancement job created! Click Continue to start processing sections one by one.")
+                                st.rerun()
+                            else:
+                                st.error("Failed to create enhancement job. Make sure you're logged in.")
+                        else:
+                            st.warning("Generate guidelines first, then enhance with sub-agents.")
             
             # Database save
             if db_engine and st.session_state.get('current_user'):
