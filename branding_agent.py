@@ -3149,6 +3149,265 @@ Provide comprehensive expansion. Format with clear markdown subheadings."""
     
     return enhanced
 
+# Enhancement Job Management - Chunked processing to prevent timeout
+def ensure_enhancement_jobs_table(db_engine):
+    """Create enhancement_jobs table if it doesn't exist"""
+    try:
+        with db_engine.connect() as conn:
+            conn.execute(text("""
+                CREATE TABLE IF NOT EXISTS enhancement_jobs (
+                    id SERIAL PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    brand_name TEXT,
+                    pending_sections JSONB DEFAULT '[]',
+                    completed_sections JSONB DEFAULT '{}',
+                    current_guidelines JSONB DEFAULT '{}',
+                    brand_info JSONB DEFAULT '{}',
+                    status TEXT DEFAULT 'pending',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """))
+            conn.commit()
+        return True
+    except Exception as e:
+        print(f"Error creating enhancement_jobs table: {e}")
+        return False
+
+def create_enhancement_job(db_engine, guidelines: Dict[str, str], brand_info: Dict[str, Any]) -> Optional[int]:
+    """Create a new enhancement job with all sections to process"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return None
+        
+        user_id = current_user['id']
+        brand_name = brand_info.get('brand_name', 'Unknown')
+        
+        # Define sections to enhance by agent role
+        sub_agent_sections = {
+            'text': ['20. Voice & Messaging', '21. AI Script Creation'],
+            'image': ['01. Wordmark', '02. Submark', '06. Incorrect Usage', '07. Color Overview', 
+                     '08. Primary Palette', '09. Secondary Palette', '10. Color Usage & Pairings', 
+                     '14. Photography', '15. Iconography'],
+            'video': ['16. Motion', '17. Digital Applications', '22. Filming Guidelines']
+        }
+        
+        # Build list of sections to enhance (only ones with content)
+        pending = []
+        for role, sections in sub_agent_sections.items():
+            for section in sections:
+                if section in guidelines and guidelines[section] and guidelines[section].strip():
+                    pending.append({'role': role, 'section': section})
+        
+        ensure_enhancement_jobs_table(db_engine)
+        
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    INSERT INTO enhancement_jobs (user_id, brand_name, pending_sections, current_guidelines, brand_info, status)
+                    VALUES (:user_id, :brand_name, :pending, :guidelines, :brand_info, 'in_progress')
+                    RETURNING id
+                """),
+                {
+                    'user_id': user_id,
+                    'brand_name': brand_name,
+                    'pending': json.dumps(pending),
+                    'guidelines': json.dumps(guidelines),
+                    'brand_info': json.dumps(brand_info)
+                }
+            )
+            job_id = result.fetchone()[0]
+            conn.commit()
+            print(f"Created enhancement job {job_id} with {len(pending)} sections")
+            return job_id
+    except Exception as e:
+        print(f"Error creating enhancement job: {e}")
+        return None
+
+def get_active_enhancement_job(db_engine) -> Optional[Dict]:
+    """Get the user's active enhancement job if any"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return None
+        
+        user_id = current_user['id']
+        ensure_enhancement_jobs_table(db_engine)
+        
+        with db_engine.connect() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT id, brand_name, pending_sections, completed_sections, current_guidelines, brand_info, status, updated_at
+                    FROM enhancement_jobs
+                    WHERE user_id = :user_id AND status = 'in_progress'
+                    ORDER BY created_at DESC
+                    LIMIT 1
+                """),
+                {'user_id': user_id}
+            )
+            row = result.fetchone()
+            if row:
+                return {
+                    'id': row[0],
+                    'brand_name': row[1],
+                    'pending_sections': row[2] if isinstance(row[2], list) else json.loads(row[2]) if row[2] else [],
+                    'completed_sections': row[3] if isinstance(row[3], dict) else json.loads(row[3]) if row[3] else {},
+                    'current_guidelines': row[4] if isinstance(row[4], dict) else json.loads(row[4]) if row[4] else {},
+                    'brand_info': row[5] if isinstance(row[5], dict) else json.loads(row[5]) if row[5] else {},
+                    'status': row[6],
+                    'updated_at': str(row[7]) if row[7] else None
+                }
+        return None
+    except Exception as e:
+        print(f"Error getting active enhancement job: {e}")
+        return None
+
+def process_next_enhancement_section(db_engine, gemini_client, storage_client=None) -> Dict:
+    """Process the next pending section in the enhancement job. Returns status dict."""
+    try:
+        job = get_active_enhancement_job(db_engine)
+        if not job:
+            return {'status': 'no_job', 'message': 'No active enhancement job'}
+        
+        pending = job['pending_sections']
+        if not pending:
+            # All done - mark job complete
+            with db_engine.connect() as conn:
+                conn.execute(
+                    text("UPDATE enhancement_jobs SET status = 'completed', updated_at = CURRENT_TIMESTAMP WHERE id = :id"),
+                    {'id': job['id']}
+                )
+                conn.commit()
+            return {'status': 'completed', 'guidelines': job['current_guidelines'], 'message': 'All sections enhanced!'}
+        
+        # Get next section to process
+        next_item = pending[0]
+        role = next_item['role']
+        section_name = next_item['section']
+        brand_info = job['brand_info']
+        brand_name = brand_info.get('brand_name', 'the brand')
+        guidelines = job['current_guidelines']
+        
+        total_original = len(pending) + len(job['completed_sections'])
+        completed_count = len(job['completed_sections'])
+        
+        print(f"[{completed_count + 1}/{total_original}] Processing '{section_name}' with {role} agent...")
+        
+        # Get the query template for this role
+        query_templates = {
+            'text': """As the Epistemic Signal Architect, EXPAND and ENRICH the following brand guidelines section.
+
+BRAND: {brand_name}
+SECTION: {section_name}
+
+CURRENT GUIDELINES:
+{current_content}
+
+Add extended voice examples, word guidelines, channel-specific voice, and messaging frameworks. Format with clear markdown subheadings.""",
+            'image': """As the Photocognition Systems Architect, EXPAND and ENRICH the following brand guidelines section.
+
+BRAND: {brand_name}
+SECTION: {section_name}
+
+CURRENT GUIDELINES:
+{current_content}
+
+Add detailed visual specifications, AI IMAGE GENERATION DIRECTIVES with STYLE_REFERENCE, SHOT_TYPES, LIGHTING_SETUP, ATMOSPHERE_KEYWORDS, IMAGE_PROMPT_TEMPLATE, and NEGATIVE_PROMPTS. Format with clear markdown subheadings.""",
+            'video': """As the Aesthesis Epistemic Architect, EXPAND the following section with comprehensive video and motion content guidelines.
+
+BRAND: {brand_name}
+SECTION: {section_name}
+
+CURRENT GUIDELINES:
+{current_content}
+
+Add AI VIDEO GENERATION DIRECTIVES with MOTION_STYLE, CAMERA_MOVEMENT, PACING_TEMPO, TRANSITION_STYLES, VIDEO_PROMPT_TEMPLATE, and NEGATIVE_PROMPTS. Format with clear markdown subheadings."""
+        }
+        
+        current_content = guidelines.get(section_name, '')
+        query = query_templates.get(role, query_templates['text']).format(
+            brand_name=brand_name,
+            section_name=section_name,
+            current_content=current_content
+        )
+        
+        # Call the sub-agent
+        result = query_sub_agent(
+            gemini_client=gemini_client,
+            role=role,
+            query=query,
+            context={'brand_name': brand_name},
+            storage_client=storage_client
+        )
+        
+        if result.get('success') and result.get('response'):
+            sub_agent_name = result.get('sub_agent_name', f'{role.title()} Agent')
+            enhanced_content = f"""{current_content}
+
+---
+
+## 🤖 Enhanced by {sub_agent_name}
+
+{result['response']}"""
+            guidelines[section_name] = enhanced_content
+            print(f"Enhanced '{section_name}' with {sub_agent_name}")
+        
+        # Update job: remove from pending, add to completed, update guidelines
+        remaining = pending[1:]
+        completed = job['completed_sections']
+        completed[section_name] = True
+        
+        with db_engine.connect() as conn:
+            conn.execute(
+                text("""
+                    UPDATE enhancement_jobs 
+                    SET pending_sections = :pending, completed_sections = :completed, 
+                        current_guidelines = :guidelines, updated_at = CURRENT_TIMESTAMP
+                    WHERE id = :id
+                """),
+                {
+                    'id': job['id'],
+                    'pending': json.dumps(remaining),
+                    'completed': json.dumps(completed),
+                    'guidelines': json.dumps(guidelines)
+                }
+            )
+            conn.commit()
+        
+        return {
+            'status': 'in_progress',
+            'section_completed': section_name,
+            'remaining': len(remaining),
+            'total': total_original,
+            'completed_count': completed_count + 1,
+            'guidelines': guidelines
+        }
+        
+    except Exception as e:
+        print(f"Error processing enhancement section: {e}")
+        return {'status': 'error', 'message': str(e)}
+
+def cancel_enhancement_job(db_engine) -> bool:
+    """Cancel the active enhancement job"""
+    try:
+        current_user = st.session_state.get('current_user')
+        if not current_user:
+            return False
+        
+        user_id = current_user['id']
+        
+        with db_engine.connect() as conn:
+            conn.execute(
+                text("UPDATE enhancement_jobs SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP WHERE user_id = :user_id AND status = 'in_progress'"),
+                {'user_id': user_id}
+            )
+            conn.commit()
+        return True
+    except Exception as e:
+        print(f"Error cancelling enhancement job: {e}")
+        return False
+
 def save_brand_guidelines(db_engine, name: str, guidelines: Dict[str, Any], brand_info: Dict[str, Any] = None) -> bool:
     """Save brand guidelines to PostgreSQL"""
     try:
